@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es-BO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Backoffice · El Arriero</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#170d20">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@800;900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <form class="login__card" id="loginform">
+    <img src="/assets/brand/cow.webp" width="400" height="260" alt="">
+    <h1>El Arriero<small>Backoffice</small></h1>
+    <label>Correo<input class="input" type="email" id="lg-email" autocomplete="username" required></label>
+    <label>Contraseña<input class="input" type="password" id="lg-pass" autocomplete="current-password" required></label>
+    <button class="btn btn--primary btn--block">Entrar</button>
+    <p class="login__msg" id="lg-msg" role="alert"></p>
+  </form>
+</div>
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <a class="side__brand" href="#/"><img src="/assets/brand/icon-192.png" width="36" height="36" alt=""><span>El Arriero</span></a>
+    <nav id="nav" aria-label="Secciones"></nav>
+    <div class="side__me" id="me"></div>
+  </aside>
+  <main class="main"><div id="view"></div></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/js/config.js"></script>
+<script type="module" src="/admin/app.js"></script>
+</body>
+</html>

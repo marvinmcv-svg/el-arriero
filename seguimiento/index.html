@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es-BO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seguí tu pedido · El Arriero</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#6a3b95">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@800;900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+:root { --red:#6a3b95; --red-deep:#3c1d59; --wine:#170d20; --cream:#f8f1e6; --cream-2:#e8dcc8; --paper:#fffaf2; --mustard:#f9a772; --pink:#ed1473; --teal:#53c4c5; --tan:#aa9876; --ink:#1e1426; --ok:#2fbf71; --bad:#e2445c; --wa:#25d366; --ease:cubic-bezier(.2,.8,.2,1); }
+*{box-sizing:border-box} body{margin:0;font-family:"DM Sans",system-ui,sans-serif;background:var(--cream);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.55}
+a{color:inherit} img{max-width:100%;display:block;height:auto}
+.top{background:var(--red);color:var(--cream);padding:28px 20px 74px;text-align:center;position:relative;overflow:hidden}
+.top::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 70% at 80% 30%,rgba(237,20,115,.35),transparent 70%),radial-gradient(50% 60% at 0 100%,rgba(83,196,197,.25),transparent 70%)}
+.brand{position:relative;display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-family:Cinzel,serif;font-weight:900;font-size:1.3rem;letter-spacing:.04em}
+.brand img{width:40px;height:40px;border-radius:10px;box-shadow:0 0 0 2px var(--cream)}
+h1{position:relative;font-family:Cinzel,serif;font-weight:900;font-size:clamp(2.2rem,9vw,4rem);line-height:.95;margin:26px 0 10px;text-wrap:balance}
+.sub{position:relative;margin:0;opacity:.9;font-size:1.05rem}
+.checker{height:26px;background:radial-gradient(circle,rgba(23,13,32,.28) 1.3px,transparent 1.6px) 0 0/9px 9px,linear-gradient(90deg,var(--red) 0 17%,var(--pink) 0 31%,var(--mustard) 0 41%,var(--teal) 0 58%,var(--tan) 0 69%,var(--red) 0 80%,var(--teal) 0 89%,var(--pink) 0) 0 0/520px 100%}
+.card{position:relative;max-width:560px;margin:-50px auto 40px;background:var(--paper);border-radius:26px;box-shadow:0 30px 60px -24px rgba(23,13,32,.45);padding:26px 22px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.code{font-family:Cinzel,serif;font-weight:900;font-size:1.6rem;color:var(--red)} .code small{display:block;font-family:"DM Sans";font-size:.78rem;color:var(--ink);opacity:.6;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.pill{display:inline-block;padding:6px 12px;border-radius:999px;background:var(--cream-2);font-weight:700;font-size:.82rem}
+.tl{list-style:none;margin:26px 0;padding:0}
+.tl li{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:start;padding-bottom:20px;position:relative;opacity:.42}
+.tl li::before{content:"";position:absolute;left:14px;top:28px;bottom:0;width:2px;background:var(--cream-2)}
+.tl li:last-child::before{display:none}
+.tl .b{width:30px;height:30px;border-radius:50%;background:var(--cream-2);display:grid;place-items:center;font-size:.9rem;font-weight:800;position:relative;z-index:1}
+.tl li.done,.tl li.cur{opacity:1} .tl li.done .b{background:var(--teal);color:var(--wine)} .tl li.done::before{background:var(--teal)}
+.tl li.cur .b{background:var(--mustard);color:var(--wine);box-shadow:0 0 0 0 rgba(249,167,114,.7);animation:pulse 1.6s infinite}
+.tl b{display:block} .tl span{font-size:.88rem;opacity:.7} .tl time{font-weight:700;font-size:.88rem;font-variant-numeric:tabular-nums}
+@keyframes pulse{70%{box-shadow:0 0 0 12px rgba(249,167,114,0)}100%{box-shadow:0 0 0 0 rgba(249,167,114,0)}}
+@media (prefers-reduced-motion:reduce){.tl li.cur .b{animation:none}}
+.cancel{background:rgba(226,68,92,.1);color:#a3182f;border-radius:16px;padding:14px 16px;margin:20px 0;font-weight:700}
+.items{list-style:none;margin:0;padding:14px 0;border-top:1px dashed var(--cream-2);border-bottom:1px dashed var(--cream-2)}
+.items li{display:flex;justify-content:space-between;padding:4px 0}
+.tot{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 4px;font-weight:700} .tot b{font-family:Cinzel,serif;font-size:1.7rem;color:var(--red)}
+.eta{margin:14px 0 18px;padding:12px 16px;background:rgba(83,196,197,.16);border-radius:14px;font-weight:700}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border-radius:999px;border:0;font-weight:700;font-size:1rem;text-decoration:none;padding:12px 22px;transition:transform .2s var(--ease)}
+.btn:hover{transform:translateY(-2px)} .btn--wa{background:var(--wa);color:#062b14} .btn--ghost{background:var(--cream-2);color:var(--wine);margin-top:10px}
+.btn svg{width:20px;height:20px}
+.empty{text-align:center} .empty img{width:170px;margin:0 auto 12px}
+.foot{text-align:center;font-size:.8rem;opacity:.6;padding:0 20px 30px}
+.skel{height:14px;border-radius:8px;background:linear-gradient(90deg,var(--cream-2),#f3ead9,var(--cream-2));background-size:200% 100%;animation:sk 1.2s infinite;margin:10px 0}
+@keyframes sk{to{background-position:-200% 0}}
+:focus-visible{outline:3px solid var(--mustard);outline-offset:3px}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="/assets/brand/icon-192.png" width="40" height="40" alt="">El Arriero</a>
+  <h1 id="h">Buscando tu pedido…</h1>
+  <p class="sub" id="sub">Seguí tu pedido en vivo</p>
+</header>
+<div class="checker" aria-hidden="true"></div>
+<main class="card" id="card" aria-live="polite"><div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:50%"></div></main>
+<p class="foot">El Arriero · La carne siempre igual de buena · Santa Cruz de la Sierra</p>
+<script src="/js/config.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CFG = window.ARRIERO_CONFIG || {};
+  var WA_DEFAULT = "59178159300";
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var money = function (n) { return "Bs " + Number(n || 0).toLocaleString("es-BO", { maximumFractionDigits: 2 }); };
+  var hhmm = function (iso) { return iso ? new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" }) : ""; };
+  var wa = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.2 2.2 2.2 0 00.1-1.2c0-.1-.2-.2-.5-.3z"/></svg>';
+  var STEPS = {
+    pickup: [["new", "Recibido", "Lo tenemos 🙌"], ["confirmed", "Confirmado", "La sucursal lo aceptó"], ["preparing", "En preparación", "Manos a la obra"], ["grilling", "En la parrilla", "Las brasas hacen lo suyo 🔥"], ["ready", "¡Listo para retirar!", "Te esperamos en la sucursal"], ["delivered", "Entregado", "¡Buen provecho!"]],
+    delivery: [["new", "Recibido", "Lo tenemos 🙌"], ["confirmed", "Confirmado", "La sucursal lo aceptó"], ["preparing", "En preparación", "Manos a la obra"], ["grilling", "En la parrilla", "Las brasas hacen lo suyo 🔥"], ["ready", "Listo", "Saliendo"], ["out_for_delivery", "En camino 🛵", "Ya va para allá"], ["delivered", "Entregado", "¡Buen provecho!"]],
+  };
+  STEPS.dine_in = STEPS.pickup;
+  var HEAD = { new: ["¡Recibimos tu pedido!", "En un momento lo confirma la sucursal."], confirmed: ["¡Pedido confirmado!", "Ya está en la cola de la parrilla."],
+    preparing: ["Estamos preparándolo", "Cada corte, a su punto."], grilling: ["En la parrilla 🔥", "Lo mejor está por llegar."],
+    ready: ["¡Tu pedido está listo!", "Pasá a retirarlo cuando quieras."], out_for_delivery: ["En camino 🛵", "Ya casi llega."],
+    delivered: ["¡Buen provecho!", "Gracias por elegir El Arriero."], cancelled: ["Pedido cancelado", "Si fue un error, escribinos."] };
+  var token = new URLSearchParams(location.search).get("t") || "";
+  var timer = null;
+
+  function notFound(msg) {
+    document.getElementById("h").textContent = "No encontramos ese pedido";
+    document.getElementById("sub").textContent = msg || "Revisá el link o escribinos.";
+    document.getElementById("card").innerHTML = '<div class="empty"><img src="/assets/brand/cow.webp" width="400" height="260" alt="">' +
+      '<p>El link de seguimiento no es válido o ya no existe.</p><a class="btn btn--wa" href="https://wa.me/' + WA_DEFAULT + '">' + wa + 'Escribir a El Arriero</a>' +
+      '<a class="btn btn--ghost" href="/">Volver al inicio</a></div>';
+  }
+  function render(o) {
+    var steps = STEPS[o.service] || STEPS.pickup, at = {};
+    (o.events || []).forEach(function (e) { if (!at[e.status]) at[e.status] = e.at; });
+    var idx = steps.findIndex(function (s) { return s[0] === o.status; });
+    var head = HEAD[o.status] || HEAD.new;
+    document.getElementById("h").textContent = head[0];
+    document.getElementById("sub").textContent = (o.first_name ? o.first_name + ", " : "") + head[1].charAt(0).toLowerCase() + head[1].slice(1);
+    document.title = head[0] + " · El Arriero";
+    var tl = o.status === "cancelled" ? '<p class="cancel">Este pedido fue cancelado' + (o.cancel_reason ? ": " + esc(o.cancel_reason) : "") + ".</p>"
+      : '<ol class="tl">' + steps.map(function (s, i) {
+          var cls = i < idx ? "done" : i === idx ? (o.status === "delivered" ? "done" : "cur") : "";
+          return '<li class="' + cls + '"><span class="b">' + (i < idx || (i === idx && o.status === "delivered") ? "✓" : i + 1) + '</span><div><b>' + esc(s[1]) + '</b><span>' + esc(s[2]) + '</span></div><time>' + esc(hhmm(at[s[0]])) + "</time></li>";
+        }).join("") + "</ol>";
+    var eta = "";
+    if (["new", "confirmed", "preparing", "grilling"].indexOf(o.status) >= 0 && o.store && o.store.prep_minutes) {
+      var base = new Date(Math.max(Date.parse(o.created_at), o.scheduled_for ? Date.parse(o.scheduled_for) - o.store.prep_minutes * 60000 : 0));
+      eta = '<p class="eta">Listo aproximadamente a las ' + esc(hhmm(new Date(base.getTime() + o.store.prep_minutes * 60000).toISOString())) + "</p>";
+    }
+    var storeWa = (o.store && o.store.whatsapp) || WA_DEFAULT;
+    document.getElementById("card").innerHTML =
+      '<div class="row"><div class="code"><small>Pedido' + (o.order_no ? " · Nº " + esc(o.order_no) + " del día" : "") + "</small>" + esc(o.code) + '</div><span class="pill">' +
+      (o.service === "delivery" ? "Delivery" : o.service === "dine_in" ? "En el salón" : "Para llevar") + " · " + esc(o.store ? o.store.name : "") + "</span></div>" + tl + eta +
+      '<ul class="items">' + (o.items || []).map(function (i) { return "<li><span>" + esc(i.qty) + "× " + esc(i.name) + "</span></li>"; }).join("") + "</ul>" +
+      '<div class="tot"><span>Total</span><b>' + money(o.total) + "</b></div>" +
+      '<a class="btn btn--wa" href="https://wa.me/' + esc(storeWa) + "?text=" + encodeURIComponent("¡Hola! Consulto por mi pedido " + o.code) + '" target="_blank" rel="noopener">' + wa + "Preguntar por el pedido " + esc(o.code) + "</a>" +
+      '<a class="btn btn--ghost" href="/">Volver a El Arriero</a>';
+    if (o.status === "delivered" || o.status === "cancelled") { clearInterval(timer); timer = null; }
+  }
+  function load() {
+    if (!CFG.supabaseUrl || !CFG.supabaseKey) return notFound("El seguimiento en línea todavía no está activo.");
+    fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/track_order", { method: "POST",
+      headers: { "content-type": "application/json", apikey: CFG.supabaseKey, authorization: "Bearer " + CFG.supabaseKey }, body: JSON.stringify({ token: token }) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (o) { if (o && o.code) render(o); else if (!timer || !document.querySelector(".tl,.cancel")) notFound(); })
+      .catch(function () { if (!document.querySelector(".tl,.cancel")) notFound("Sin conexión. Probá de nuevo en un rato."); });
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return notFound();
+  load(); timer = setInterval(function () { if (!document.hidden) load(); }, 15000);
+})();
+</script>
+</body>
+</html>
