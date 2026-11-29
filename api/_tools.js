@@ -79,7 +79,9 @@ function search(query, limit) {
   res.sort((a, b) => b.score - a.score || (KIND_RANK[CAT[a.id].kind] - KIND_RANK[CAT[b.id].kind]) || CAT[a.id].price - CAT[b.id].price);
   return res.slice(0, limit || 8);
 }
-const brief = (id) => { const it = CAT[id]; return { id, name: it.name, price: it.price, price_text: money(it.price), category: CAT_NAMES[it.cat], veg: it.veg, occasional: it.occasional || undefined }; };
+const brief = (id) => { const it = CAT[id]; return { id, name: it.name, price: it.price, price_text: money(it.price), category: CAT_NAMES[it.cat], veg: it.veg,
+  occasional: it.occasional || undefined, salon_only: it.dineInOnly || undefined, delivery_only: it.deliveryOnly || undefined,
+  order_price_text: it.orderPrice !== it.price ? money(it.orderPrice) + " para llevar/delivery" : undefined }; };
 
 /* ---------------- sucursales y horas ---------------- */
 function findBranch(name) {
@@ -90,8 +92,9 @@ function findBranch(name) {
 function branchInfo(b, now) {
   const st = H.status(b, now);
   return { id: b.id, name: b.name, status: st.state, open_now: st.open, closes_at: st.until, opens_at: st.opensAt, opens_day: st.opensDay,
-    hours: H.weekLabel(b).map(([d, h]) => d + ": " + h), whatsapp: "+" + b.whatsapp, address: b.address || "no publicada (preguntar por WhatsApp)",
-    maps: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(b.plus || "El Arriero parrilla Santa Cruz de la Sierra") };
+    hours: H.weekLabel(b).map(([d, h]) => d + ": " + h), whatsapp_pedidos: "+" + b.whatsapp, whatsapp_reservas: "+" + (b.reservations || D.config.callCenter),
+    telefono_fijo: D.config.landline, address: b.address || "no publicada (preguntar por WhatsApp)", waze: b.waze,
+    maps: b.maps || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("El Arriero parrilla Santa Cruz de la Sierra")) };
 }
 function resolveDate(s, now) {
   const ln = H.localNow(now); const raw = String(s || "").trim().toLowerCase(); const n = norm(s);
@@ -135,7 +138,9 @@ function sanitizeState(s, now) {
   s = s && typeof s === "object" ? s : {};
   const o = s.order && typeof s.order === "object" ? s.order : {};
   const order = {};
-  if (["reserva", "pickup"].includes(o.service) && (o.service !== "pickup" || SVC.pickup)) order.service = o.service;
+  if (["reserva", "pickup", "delivery"].includes(o.service) && (o.service === "reserva" || SVC[o.service])) order.service = o.service;
+  if (typeof o.address === "string" && o.address.trim()) order.address = o.address.replace(/[\r\n]+/g, " ").slice(0, 200).trim();
+  if (typeof o.reference === "string" && o.reference.trim()) order.reference = o.reference.replace(/[\r\n]+/g, " ").slice(0, 200).trim();
   if (o.branch && BR.some((b) => b.id === o.branch)) order.branch = o.branch;
   else if (BR.length === 1) order.branch = BR[0].id;
   if (typeof o.name === "string") order.name = o.name.replace(/[\r\n]+/g, " ").slice(0, 60).trim() || undefined;
@@ -151,7 +156,7 @@ function sanitizeState(s, now) {
     ? { lat: +(+s.pin.lat).toFixed(6), lng: +(+s.pin.lng).toFixed(6) } : null;
   const history = (Array.isArray(s.history) ? s.history : []).slice(0, 3).map((h, i) => ({
     id: i, at: Number.isFinite(+h.at) ? +h.at : 0, branch: BR.some((b) => b.id === h.branch) ? h.branch : BR[0].id,
-    service: h.service === "pickup" ? "pickup" : "reserva", cart: cleanCart(h.cart),
+    service: ["pickup", "delivery"].includes(h.service) ? h.service : "reserva", cart: cleanCart(h.cart),
     track: typeof h.track === "string" && UUID.test(h.track) ? h.track : undefined,
     code: typeof h.code === "string" && /^[A-Z]{2}-[A-Z0-9]{5,8}$/.test(h.code) ? h.code : undefined,
   }));
@@ -168,8 +173,9 @@ function sanitizeState(s, now) {
 }
 
 /* ---------------- carrito ---------------- */
-const lines = (cart) => Object.entries(cart).map(([id, q]) => ({ id, name: CAT[id].name, qty: q, unit: CAT[id].price, total: CAT[id].price * q }));
-const total = (cart) => Object.entries(cart).reduce((s, [id, q]) => s + CAT[id].price * q, 0);
+// El carrito es siempre un pedido (para llevar o delivery): se cobra con el precio de la carta de pedidos.
+const lines = (cart) => Object.entries(cart).map(([id, q]) => ({ id, name: CAT[id].name, qty: q, unit: CAT[id].orderPrice, total: CAT[id].orderPrice * q }));
+const total = (cart) => Object.entries(cart).reduce((s, [id, q]) => s + CAT[id].orderPrice * q, 0);
 function cartView(cart) { const l = lines(cart); return { lines: l.map((x) => ({ ...x, total_text: money(x.total) })), items: l.reduce((s, x) => s + x.qty, 0), total: total(cart), total_text: money(total(cart)) }; }
 
 function resolveItem(ref) {
@@ -188,7 +194,7 @@ function resolveItem(ref) {
 function confirmToken(st) {
   const o = st.order;
   const basis = JSON.stringify({ c: Object.keys(st.cart).sort().map((k) => [k, st.cart[k]]), s: o.service, b: o.branch, n: o.name, p: o.phone,
-    w: o.when, d: o.date, t: o.time, pp: o.people, oc: o.occasion, no: o.notes, pin: st.pin });
+    w: o.when, d: o.date, t: o.time, pp: o.people, oc: o.occasion, no: o.notes, ad: o.address, rf: o.reference, pin: st.pin });
   return crypto.createHash("sha256").update(basis).digest("hex").slice(0, 16);
 }
 function waMessage(st, code, trackUrl) {
@@ -197,9 +203,14 @@ function waMessage(st, code, trackUrl) {
     L.push("¡Hola El Arriero! Quisiera reservar una mesa 🙌", "📅 Fecha: " + fmtDate(o.date), "🕗 Hora: " + o.time, "👥 Personas: " + o.people);
     if (o.occasion) L.push("🎉 Ocasión: " + o.occasion);
   } else {
-    L.push("¡Hola El Arriero! Quiero hacer un pedido para llevar 🥩");
+    const del = o.service === "delivery";
+    L.push(del ? "¡Hola El Arriero! Quiero hacer un pedido para delivery 🛵" : "¡Hola El Arriero! Quiero hacer un pedido para llevar 🥩");
     for (const l of lines(st.cart)) L.push(`• ${l.qty}× ${l.name} — ${money(l.total)}`);
-    L.push("💰 Total: " + money(total(st.cart)), "🕗 Retiro: " + (o.when === "asap" ? "lo antes posible" : o.when), "📍 " + (b.short || b.name));
+    L.push("💰 Total: " + money(total(st.cart)) + (del ? " + envío" : ""), (del ? "🕗 Entrega: " : "🕗 Retiro: ") + (o.when === "asap" ? "lo antes posible" : o.when));
+    if (del) {
+      if (o.address) L.push("🏠 " + o.address + (o.reference ? " (" + o.reference + ")" : ""));
+      if (st.pin) L.push("📍 https://maps.google.com/?q=" + st.pin.lat + "," + st.pin.lng);
+    } else L.push("📍 Retiro en " + (b.short || b.name));
   }
   L.push("👤 " + o.name, "📱 " + o.phone);
   if (o.notes) L.push("📝 " + o.notes);
@@ -208,6 +219,7 @@ function waMessage(st, code, trackUrl) {
   L.push("(vía ArrierIA)");
   return L.join("\n");
 }
+const destination = (st, b) => (st.order.service === "reserva" ? (b.reservations || D.config.callCenter) : b.whatsapp);
 const trackUrl = (token) => (CFG.siteUrl || "").replace(/\/$/, "") + (CFG.trackPath || "/seguimiento/") + "?t=" + token;
 
 /* ---------------- Tools ---------------- */
@@ -267,11 +279,12 @@ class Tools {
       const r = resolveItem(raw.item || raw.id || raw.name);
       if (r.ambiguous) { issues.push({ item: raw.item, ambiguous: true, options: r.options }); continue; }
       if (r.error) { issues.push({ item: raw.item, error: r.error }); this.log_miss({ text: raw.item, reason: "cart_add_unknown" }); continue; }
+      if (CAT[r.id].dineInOnly) { issues.push({ item: CAT[r.id].name, salon_only: true, error: "Se sirve solo en el salón: no sale para llevar ni delivery. Ofrecé reservar una mesa." }); continue; }
       if (raw.size) issues.push({ item: CAT[r.id].name, note: "En El Arriero los platos no tienen tamaños." });
       const q = Math.max(1, Math.min(MAX_QTY, parseInt(raw.qty, 10) || 1));
       if (!this.st.cart[r.id] && Object.keys(this.st.cart).length >= MAX_LINES) { issues.push({ item: CAT[r.id].name, error: "máximo 30 líneas" }); continue; }
       this.st.cart[r.id] = Math.min(MAX_QTY, (this.st.cart[r.id] || 0) + q);
-      added.push({ id: r.id, name: CAT[r.id].name, qty: q, unit_text: money(CAT[r.id].price) });
+      added.push({ id: r.id, name: CAT[r.id].name, qty: q, unit_text: money(CAT[r.id].orderPrice) });
     }
     if (added.length) { this.st.prevCart = before; this.touchCart(); }
     if (issues.some((i) => i.ambiguous)) this.emit({ type: "options", options: issues.find((i) => i.ambiguous).options.slice(0, 4).map((o) => o.name) });
@@ -316,7 +329,7 @@ class Tools {
     const h = this.st.history[parseInt(index, 10) || 0];
     if (!h || !Object.keys(h.cart).length) return { error: "No encuentro ese pedido." };
     this.st.prevCart = { ...this.st.cart }; this.st.cart = { ...h.cart };
-    this.st.order.branch = h.branch; if (h.service === "pickup" && SVC.pickup) this.st.order.service = "pickup";
+    this.st.order.branch = h.branch; if (h.service !== "reserva" && SVC[h.service]) this.st.order.service = h.service;
     this.touchCart(); return { cart: cartView(this.st.cart), branch: h.branch, service: this.st.order.service };
   }
   set_order_details(d) {
@@ -326,7 +339,7 @@ class Tools {
       const s = norm(d.service);
       const map = { reserva: "reserva", reservation: "reserva", mesa: "reserva", dine_in: "reserva", pickup: "pickup", llevar: "pickup", "para llevar": "pickup", retiro: "pickup", takeaway: "pickup", delivery: "delivery" };
       const v = map[s];
-      if (v === "delivery" || (v === "pickup" && !SVC.pickup)) errors.push({ field: "service", error: v === "delivery" ? "El Arriero no tiene delivery publicado. Ofrecé reservar mesa o pedido para llevar." : "No hay pedidos para llevar." });
+      if ((v === "delivery" && !SVC.delivery) || (v === "pickup" && !SVC.pickup)) errors.push({ field: "service", error: v === "delivery" ? "No hay delivery ahora." : "No hay pedidos para llevar." });
       else if (v) { o.service = v; changed(); } else errors.push({ field: "service", error: "Servicio no válido: reserva o para llevar." });
     }
     if (d.branch != null) { const b = findBranch(d.branch); if (b) { o.branch = b.id; changed(); } else errors.push({ field: "branch", error: "No existe esa sucursal.", options: BR.map((x) => x.name) }); }
@@ -334,6 +347,8 @@ class Tools {
     const b = this.branch();
     if (d.name != null) { const n = String(d.name).replace(/[\r\n]+/g, " ").trim().slice(0, 60); if (n.length >= 2) { o.name = n; changed(); } else errors.push({ field: "name", error: "Nombre muy corto." }); }
     if (d.phone != null) { const p = normPhone(d.phone); if (p) { o.phone = p; changed(); } else errors.push({ field: "phone", error: "Número inválido: 8 dígitos y empieza con 6 o 7." }); }
+    if (d.address != null) { const a = String(d.address).replace(/[\r\n]+/g, " ").trim().slice(0, 200); if (a.length >= 5) { o.address = a; changed(); } else errors.push({ field: "address", error: "Dirección muy corta: calle, número y barrio/zona." }); }
+    if (d.reference != null) { o.reference = String(d.reference).replace(/[\r\n]+/g, " ").slice(0, 200); changed(); }
     if (d.notes != null) { o.notes = String(d.notes).replace(/[\r\n]+/g, " ").slice(0, 300); changed(); }
     if (d.payment != null) { o.payment = String(d.payment).slice(0, 40); changed(); }
     if (d.occasion != null) { o.occasion = String(d.occasion).slice(0, 60); changed(); }
@@ -368,16 +383,23 @@ class Tools {
     if (!o.service) m.push("service");
     if (!o.branch) m.push("branch");
     if (o.service === "reserva") { if (!o.date) m.push("date"); if (!o.time) m.push("time"); if (!o.people) m.push("people"); }
-    if (o.service === "pickup") { if (!Object.keys(this.st.cart).length) m.push("cart"); if (!o.when) m.push("when"); }
+    if (o.service === "pickup" || o.service === "delivery") { if (!Object.keys(this.st.cart).length) m.push("cart"); if (!o.when) m.push("when"); }
+    if (o.service === "delivery" && !o.address && !this.st.pin) m.push("address");
     if (!o.name) m.push("name"); if (!o.phone) m.push("phone");
     return m;
   }
-  request_location() { return { error: "No hay delivery publicado, así que no hace falta ubicación. Para llegar: get_branches." }; }
+  request_location() {
+    if (this.st.order.service !== "delivery") return { error: "La ubicación solo hace falta para delivery. Para llegar al restaurante: get_branches." };
+    this.emit({ type: "location" });
+    return { ok: true, note: "Aparece el botón para compartir la ubicación. Igual pedí una referencia (calle, número, color de la casa)." };
+  }
   prepare_order() {
     const m = this.missing();
     if (m.length) return { ready: false, missing: m };
     const o = this.st.order, b = this.branch();
-    if (o.service === "pickup" && o.when === "asap" && !H.status(b, this.now).open) return { ready: false, error: "La sucursal está cerrada ahora: pedí una hora de retiro.", missing: ["when"] };
+    if (o.service !== "reserva" && o.when === "asap" && !H.status(b, this.now).open) return { ready: false, error: "La sucursal está cerrada ahora: pedí una hora.", missing: ["when"] };
+    const bad = Object.keys(this.st.cart).filter((id) => CAT[id].dineInOnly);
+    if (o.service !== "reserva" && bad.length) return { ready: false, error: "Estos platos son solo de salón: " + bad.map((id) => CAT[id].name).join(", ") + ". Sacalos del pedido o reservá una mesa." };
     this.st.token = confirmToken(this.st);
     this.st.stage = "awaiting_confirmation";
     let summary;
@@ -385,11 +407,15 @@ class Tools {
       summary = [`RESERVA · ${b.name}`, `${fmtDate(o.date)} · ${o.time}`, `${o.people} persona${o.people > 1 ? "s" : ""}${o.occasion ? " · " + o.occasion : ""}`,
         `A nombre de ${o.name} · ${o.phone}`, o.notes ? "Nota: " + o.notes : null].filter(Boolean).join("\n");
     } else {
-      summary = ["PEDIDO PARA LLEVAR · " + b.name, ...lines(this.st.cart).map((l) => `${l.qty}× ${l.name}  ${money(l.total)}`), `TOTAL  ${money(total(this.st.cart))}`,
-        `Retiro: ${o.when === "asap" ? "lo antes posible" : o.when}`, `${o.name} · ${o.phone}`, o.notes ? "Nota: " + o.notes : null].filter(Boolean).join("\n");
+      const del = o.service === "delivery";
+      summary = [(del ? "PEDIDO DELIVERY · " : "PEDIDO PARA LLEVAR · ") + b.name, ...lines(this.st.cart).map((l) => `${l.qty}× ${l.name}  ${money(l.total)}`),
+        `TOTAL  ${money(total(this.st.cart))}${del ? " + envío (se cotiza por WhatsApp)" : ""}`,
+        `${del ? "Entrega" : "Retiro"}: ${o.when === "asap" ? "lo antes posible" : o.when}`,
+        del ? `Dirección: ${o.address || "ubicación compartida"}${o.reference ? " · " + o.reference : ""}` : null,
+        `${o.name} · ${o.phone}`, o.notes ? "Nota: " + o.notes : null].filter(Boolean).join("\n");
     }
     this.emit({ type: "readback", summary });
-    return { ready: true, summary, total_text: o.service === "pickup" ? money(total(this.st.cart)) : undefined,
+    return { ready: true, summary, total_text: o.service !== "reserva" ? money(total(this.st.cart)) : undefined,
       instruction: "Mostrá el resumen, preguntá si confirma y TERMINÁ el turno. No digas que está confirmado." };
   }
   /** Ejecutado por el servidor (o por el modelo si pasa el guard). Devuelve también el payload para el backend. */
@@ -403,14 +429,15 @@ class Tools {
     if (token !== this.st.token || confirmToken(this.st) !== token) { this.st.stage = "browsing"; this.st.token = null; return { error: "El pedido cambió: volvé a preparar el resumen." }; }
     const b = this.branch(), o = this.st.order;
     const code = (CFG.codePrefix || "EA") + "-" + token.slice(0, 5).toUpperCase().replace(/[01IOL]/g, "X");
-    const url = "https://wa.me/" + b.whatsapp + "?text=" + encodeURIComponent(waMessage(this.st, code));
-    const tot = o.service === "pickup" ? total(this.st.cart) : 0;
+    const url = "https://wa.me/" + destination(this.st, b) + "?text=" + encodeURIComponent(waMessage(this.st, code));
+    const tot = o.service !== "reserva" ? total(this.st.cart) : 0;
     this.st.placed = { token, code, url, total: tot, branch: b.name };
     this.st.stage = "placed";
     const entry = { at: this.now.getTime(), branch: b.id, service: o.service, cart: { ...this.st.cart }, code };
-    const backend = o.service === "pickup" ? {
-      client_ref: `arrieria-${token}-${o.phone}`, channel: "arrieria", store: b.id, service: "pickup",
-      customer_name: o.name, customer_phone: o.phone, address: null, reference: null, lat: null, lng: null,
+    const backend = o.service !== "reserva" ? {
+      client_ref: `arrieria-${token}-${o.phone}`, channel: "arrieria", store: b.id, service: o.service,
+      customer_name: o.name, customer_phone: o.phone, address: o.address || null, reference: o.reference || null,
+      lat: this.st.pin ? this.st.pin.lat : null, lng: this.st.pin ? this.st.pin.lng : null,
       scheduled_for: o.when === "asap" ? null : o.when, notes: o.notes || null, items: Object.entries(this.st.cart).map(([id, qty]) => ({ id, qty })),
     } : null;
     this._pending = { entry, backend };
@@ -423,12 +450,12 @@ class Tools {
     if (db && db.ok) {
       st.placed.code = db.code; st.placed.total = +db.total || st.placed.total; st.placed.track = db.tracking_token;
       p.entry.code = db.code; p.entry.track = db.tracking_token;
-      st.placed.url = "https://wa.me/" + this.branch().whatsapp + "?text=" + encodeURIComponent(waMessage(st, db.code, trackUrl(db.tracking_token)));
+      st.placed.url = "https://wa.me/" + destination(st, this.branch()) + "?text=" + encodeURIComponent(waMessage(st, db.code, trackUrl(db.tracking_token)));
     }
     this.emit({ type: "order", id: st.placed.code, url: st.placed.url, track: st.placed.track ? trackUrl(st.placed.track) : undefined,
       branch: st.placed.branch, total: st.placed.total, entry: p.entry });
     st.history = [{ ...p.entry, id: 0 }, ...st.history].slice(0, 3);
-    if (st.order.service === "pickup") { st.cart = {}; this.emitCart(); }
+    if (st.order.service !== "reserva") { st.cart = {}; this.emitCart(); }
     this._pending = null;
   }
   /** El backend rechazó el pedido: volver a esperar confirmación con el motivo. */
@@ -451,7 +478,8 @@ class Tools {
   handoff_to_human({ reason, summary }) {
     const b = this.branch() || BR[0];
     const txt = "¡Hola El Arriero! " + String(reason || "Necesito ayuda").slice(0, 200) + (summary ? "\n" + String(summary).slice(0, 500) : "");
-    this.emit({ type: "handoff", url: "https://wa.me/" + b.whatsapp + "?text=" + encodeURIComponent(txt), to: "El Arriero" });
+    const num = this.st.order.service === "pickup" || this.st.order.service === "delivery" ? b.whatsapp : (b.reservations || D.config.callCenter);
+    this.emit({ type: "handoff", url: "https://wa.me/" + num + "?text=" + encodeURIComponent(txt), to: "El Arriero" });
     return { ok: true, note: "El botón para hablar con una persona ya aparece. No pegues el link." };
   }
   show_options({ options }) {
@@ -476,7 +504,7 @@ const SCHEMAS = [
   { name: "get_whats_new", description: "Favoritos de la casa y novedades.", input_schema: obj() },
   { name: "get_branches", description: "Horarios, si está abierto ahora, WhatsApp y cómo llegar.", input_schema: obj({ name: S("nombre de la sucursal (opcional)") }) },
   { name: "get_deals", description: "Promos y sugerencias según el pedido actual.", input_schema: obj() },
-  { name: "cart_add", description: "Agrega platos al pedido (para llevar).", input_schema: obj({ items: { type: "array", items: obj({ item: S("id o nombre"), qty: { type: "integer", minimum: 1, maximum: 50 }, size: S("no se usa") }, ["item"]) } }, ["items"]) },
+  { name: "cart_add", description: "Agrega platos al pedido (para llevar o delivery). Los platos solo de salón no se pueden pedir.", input_schema: obj({ items: { type: "array", items: obj({ item: S("id o nombre"), qty: { type: "integer", minimum: 1, maximum: 50 }, size: S("no se usa") }, ["item"]) } }, ["items"]) },
   { name: "cart_remove", description: "Quita un plato del pedido.", input_schema: obj({ item: S("id o nombre") }, ["item"]) },
   { name: "cart_set_qty", description: "Cambia la cantidad de un plato (0 lo quita).", input_schema: obj({ item: S("id o nombre"), qty: { type: "integer", minimum: 0, maximum: 50 } }, ["item", "qty"]) },
   { name: "cart_clear", description: "Vacía el pedido.", input_schema: obj() },
@@ -486,11 +514,11 @@ const SCHEMAS = [
   { name: "suggest_upsell", description: "Una sola sugerencia por conversación (guarnición o postre).", input_schema: obj() },
   { name: "get_my_orders", description: "Lo de siempre: últimos pedidos guardados en este dispositivo.", input_schema: obj() },
   { name: "reorder", description: "Carga un pedido anterior en el carrito.", input_schema: obj({ index: { type: "integer", minimum: 0, maximum: 2 } }, ["index"]) },
-  { name: "set_order_details", description: "Guarda y valida datos: servicio (reserva | pickup), sucursal, fecha/hora/personas para reserva, hora de retiro (asap o HH:MM), nombre, WhatsApp, nota.",
-    input_schema: obj({ service: S("reserva | pickup"), branch: S("sucursal"), date: S("hoy, mañana, día de la semana o DD/MM (reserva)"), time: S("HH:MM (reserva)"),
+  { name: "set_order_details", description: "Guarda y valida datos: servicio (reserva | pickup | delivery), sucursal, fecha/hora/personas para reserva, hora de retiro o entrega (asap o HH:MM), dirección y referencia (delivery), nombre, WhatsApp, nota.",
+    input_schema: obj({ service: S("reserva | pickup | delivery"), address: S("dirección (delivery)"), reference: S("referencia (delivery)"), branch: S("sucursal"), date: S("hoy, mañana, día de la semana o DD/MM (reserva)"), time: S("HH:MM (reserva)"),
       people: { type: "integer", minimum: 1, maximum: 200 }, occasion: S("ocasión (opcional)"), when: S("retiro: asap o HH:MM (pickup)"),
       name: S("nombre"), phone: S("WhatsApp boliviano"), payment: S("solo si el cliente lo menciona"), notes: S("nota") }) },
-  { name: "request_location", description: "Pide la ubicación (solo delivery; El Arriero no tiene delivery).", input_schema: obj() },
+  { name: "request_location", description: "Muestra el botón para compartir la ubicación (solo delivery).", input_schema: obj() },
   { name: "prepare_order", description: "Verifica que esté todo y muestra el resumen para confirmar.", input_schema: obj() },
   { name: "place_order", description: "Envía la reserva/pedido. SOLO después de un sí explícito al resumen.", input_schema: obj({ token: S("token de prepare_order") }, ["token"]) },
   { name: "get_order_status", description: "Estado en vivo del último pedido.", input_schema: obj() },

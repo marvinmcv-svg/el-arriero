@@ -6,6 +6,10 @@
  *   [HIST]   https://elarrierobo.com/historia/
  *   [RES]    https://elarrierobo.com/reservas/
  *   [IG]     https://www.instagram.com/elarriero.bo/ (bio)
+ *   [PED]    https://elarrierobo.com/pedidos/       (carta delivery/para llevar, WhatsApp de pedidos)
+ *   [UBI]    https://elarrierobo.com/ubicacion/     (dirección y coordenadas)
+ *   [CON]    https://elarrierobo.com/contacto/      (teléfonos)
+ *   [EVE]    https://elarrierobo.com/eventos/
  */
 (function (root, factory) {
   const data = factory();
@@ -21,7 +25,9 @@
     since: 1989,                                         // [IG] bio "Est. 1989" · [HOME]
     city: "Santa Cruz de la Sierra",                     // [HOME]
     config: {
-      callCenter: "59178159300",                         // [HOME] [RES] (+591) 7815 9300, también WhatsApp
+      callCenter: "59178159300",                         // [HOME] [RES] (+591) 7815 9300: reservas (WhatsApp)
+      ordersWhatsapp: "59177010006",                     // [PED] [CON] (+591) 7701 0006: pedidos "para despacho o retiro"
+      landline: "+59133331694",                          // [CON] 3-331 694
       email: "reservas@elarrierobo.com",                 // [HOME] [RES]
       instagram: "https://www.instagram.com/elarriero.bo/",
       facebook: "https://www.facebook.com/ElArrieroBolivia", // [HOME] meta article:publisher
@@ -32,9 +38,9 @@
       phonePrefix: "591",
       phoneDigits: 8,
       bigGroup: 12,                                      // [RES] "reservas superiores a las 12 personas" → equipo de reservas
-      // Servicios. Delivery NO es público → apagado hasta que el dueño lo confirme.
-      // "Para llevar" está encendido como pre-pedido por WhatsApp: CONFIRMAR con el dueño (README).
-      services: { reserva: true, pickup: true, delivery: false },
+      // [PED] "Haz clic para realizar tu pedido a través de WhatsApp para despacho o retiro." → delivery y para llevar.
+      // El costo de envío no es público: se cotiza por WhatsApp.
+      services: { reserva: true, pickup: true, delivery: true },
     },
 
     base: "cortes seleccionados y madurados, a la parrilla", // [HIST] "rigurosa selección de cada corte siguiendo un proceso de maduración"
@@ -105,6 +111,7 @@
         { id: "brochetas-lomo", name: "Brochetas de lomo", price: 154, desc: "" },
         { id: "costillas-cerdo", name: "Costillas de cerdo", price: 114, desc: "" },
         { id: "costillas-bbq", name: "Costillas de cerdo con salsa barbacoa", price: 118, desc: "" },
+        { id: "fajitas", name: "Fajitas de carne o pollo", price: 94, desc: "Tortilla, pico de gallo, guacamole & frejol", deliveryOnly: true }, // [PED]
       ]},
       { id: "pescados", name: "Pescados", items: [
         { id: "trucha-salmonada", name: "Trucha salmonada a la parrilla", price: 128, desc: "" },
@@ -154,11 +161,24 @@
       { ref: "salmon-parrilla", tag: "El otro lado de la parrilla", img: "assets/ig/salmon", desc: "Salmón en su punto justo.", src: "https://www.instagram.com/p/DdXTy8uFA3p/" },
       { ref: "empanada-criolla", tag: "Para abrir el apetito", img: "assets/ig/empanadas", desc: "Empanaditas de carne cortada a cuchillo, para dar paso a una buena comida.", src: "https://www.instagram.com/p/De1_V2tsDjX/" },
     ],
-    // foto por plato de la carta (mismo criterio)
+    // Foto por plato. Solo fotos de @elarriero.bo donde el caption nombra el plato o el plato es inequívoco:
+    //   DZhugPhES05 ("Milanesa Napolitana, Rúcula, Strogonoff o Buffalo": las 4 recortadas), DZvNj2-xYUx (medio pollo al limón),
+    //   DZc5eLbkYjl / DdXTy8uFA3p (salmón), Db9L-LWEf0E (provoleta al tomate), De1_V2tsDjX (empanadas), DfSzjpYs_ty (asado de tira),
+    //   DfS1Y7jppcu (torta helada), DZK5w2_ETyD + Dec2BNFlO0g (vegetales salteados).
     photos: {
-      "asado-tira": "assets/ig/asado-de-tira", "provolone": "assets/ig/provoleta-tomate", "salmon-parrilla": "assets/ig/salmon",
-      "empanada-criolla": "assets/ig/empanadas", "torta-helada": "assets/ig/torta-helada", "mila-rucula-ternera": "assets/ig/milanesa-rucula",
-      "mila-rucula-pollo": "assets/ig/milanesa-rucula", "mila-napo-ternera": "assets/ig/milanesas", "vegetales-salteados": "assets/ig/vegetales",
+      "asado-tira": "assets/menu/asado-tira", "provolone": "assets/menu/provoleta", "salmon-parrilla": "assets/menu/salmon",
+      "empanada-criolla": "assets/menu/empanada", "torta-helada": "assets/menu/torta-helada",
+      "mila-napo-ternera": "assets/menu/mila-napolitana", "mila-napo-pollo": "assets/menu/mila-napolitana",
+      "mila-rucula-ternera": "assets/menu/mila-rucula", "mila-rucula-pollo": "assets/menu/mila-rucula",
+      "mila-stroganoff-ternera": "assets/menu/mila-stroganoff", "mila-stroganoff-pollo": "assets/menu/mila-stroganoff",
+      "mila-buffalo-ternera": "assets/menu/mila-buffalo", "mila-buffalo-pollo": "assets/menu/mila-buffalo",
+      "medio-pollo-limon": "assets/menu/pollo-limon", "vegetales-salteados": "assets/menu/vegetales",
+    },
+    // Carta de pedidos [PED]: lo que no figura ahí se sirve solo en el salón; dos precios cambian para llevar/delivery.
+    takeaway: {
+      dineInOnly: ["tuetano", "mollejas", "filet-coliflor", "bife-chorizo", "ojo-bife", "colita-cuadril", "entrana-limon", "baby-picana",
+        "asado-tira", "matambre-roquefort", "matambre-napo", "trucha-diabla", "mousse-maracuya", "mini-viena", "helado-vainilla"],
+      prices: { "mila-pollo": 108, "mila-ternera": 118 },
     },
     gallery: [
       { img: "assets/ig/salon-jardin", alt: "El salón con jardín interior", tall: true },
@@ -169,12 +189,23 @@
       { img: "assets/ig/compartir", alt: "Platos al centro para compartir" },
       { img: "assets/ig/mesa-lista", alt: "Preparando la mesa", tall: true },
       { img: "assets/ig/equipo", alt: "Parte del equipo de El Arriero" },
+      { img: "assets/ig/asado-vino", alt: "Asado de tira y una copa de tinto", tall: true },
+      { img: "assets/ig/trago-terraza", alt: "Un trago en la terraza" },
+      { img: "assets/ig/corte-servido", alt: "El punto justo, al primer corte", tall: true },
+      { img: "assets/ig/milanesas-4", alt: "Milanesas napolitana, rúcula, strogonoff y buffalo" },
     ],
     bar: {
       title: "Bodega & barra",
       lede: "Toda buena carne debe ser acompañada con un buen vino. Tenemos una amplia bodega de vinos nacionales e internacionales y una barra de coctelería que destaca nuestros productos nacionales.", // [HIST]
       quote: "Una buena carne siempre acompañada de un buen vino.", // IG DeMvUkjDgA3
       sour: "Los clásicos también llevan nuestro sello: un buen singani sour, preparado y servido al estilo de El Arriero.", // IG DfS0I53BQ9b
+      items: [
+        { img: "assets/ig/singani-sour", title: "Singani sour", text: "El clásico boliviano, con el sello de la casa.", src: "https://www.instagram.com/p/DfS0I53BQ9b/" },
+        { img: "assets/ig/bloody-mary", title: "Bloody Mary", text: "Intenso, equilibrado y perfecto para acompañar un buen momento.", src: "https://www.instagram.com/p/Daf-btuxdlU/" },
+        { img: "assets/ig/coctel-barra", title: "Coctelería de barra", text: "Un buen cóctel, el ambiente indicado y el tiempo para disfrutar sin apuro.", src: "https://www.instagram.com/p/DaoNxyrFMsF/" },
+        { img: "assets/ig/refrescantes", title: "Refrescantes", text: "Ligeras y hechas para acompañar la mesa.", src: "https://www.instagram.com/p/DZ7lTyiFBzp/" },
+        { img: "assets/ig/tragos-mesa", title: "Para brindar", text: "Brindar, compartir y disfrutar sin mirar el reloj.", src: "https://www.instagram.com/p/DcPNiDjFP8U/" },
+      ],
     },
     vacada: {
       title: "Vacada III", names: ["Akira", "Yara", "Nara"],  // IG DdKbzfvFBmu
@@ -185,11 +216,16 @@
     // Una sola sede pública. Dirección NO publicada → falta confirmar.
     branches: [
       { id: "santa-cruz", name: "El Arriero · Santa Cruz", short: "Santa Cruz",
-        whatsapp: "59178159300",
+        whatsapp: "59177010006",            // pedidos [PED]
+        reservations: "59178159300",        // reservas [RES]
         // [HOME] Lunes a viernes 11:30–23:00 · Sábado 11:30–22:00 · Domingo 11:30–21:00
         hours: { 0: ["11:30", "21:00"], 1: ["11:30", "23:00"], 2: ["11:30", "23:00"], 3: ["11:30", "23:00"],
                  4: ["11:30", "23:00"], 5: ["11:30", "23:00"], 6: ["11:30", "22:00"] },
-        address: null, plus: null },
+        address: "Equipetrol, Av. San Martín esquina 4 Este, Santa Cruz de la Sierra", // [UBI]
+        geo: { lat: -17.7677821, lng: -63.193576 },                                     // [UBI] enlace de Waze
+        maps: "https://g.page/ElArrieroBolivia?share",                                  // [HOME]
+        waze: "https://ul.waze.com/ul?ll=-17.76778210%2C-63.19357600&navigate=yes",
+        plus: null },
     ],
 
     // IG DgNle2yDnzL (2026-11-26): "1er lugar en Mejor Restaurante de Carnes y Parrillas y Mejor Servicio, además de ser
@@ -214,8 +250,14 @@
     facts: [
       "El Arriero es una parrilla de Santa Cruz de la Sierra, Bolivia. Nació en 1989 en La Paz y luego se trasladó a Santa Cruz.",
       "Cada corte pasa por una rigurosa selección y un proceso de maduración.",
+      "Dirección: Equipetrol, Av. San Martín esquina 4 Este, Santa Cruz de la Sierra (hay enlace a Google Maps y Waze).",
       "Horario: lunes a viernes 11:30 a 23:00; sábado 11:30 a 22:00; domingo 11:30 a 21:00.",
       "Reservas por WhatsApp o teléfono al +591 7815 9300, o por correo a reservas@elarrierobo.com.",
+      "Pedidos para delivery o para retirar: WhatsApp +591 7701 0006. El costo de envío se cotiza por WhatsApp. Teléfono fijo: 3-331 694.",
+      "La carta para llevar/delivery no incluye: tuétano, mollejas, filet de coliflor, bife de chorizo y ojo de bife (los Brangus sí), colita de cuadril, entraña, baby picaña, asado de tira, matambre al roquefort y a la napolitana, trucha a la diabla, mousse de maracuyá, mini viena y helado de vainilla: esos se disfrutan en el salón.",
+      "Para llevar/delivery la milanesa de pollo cuesta Bs 108 y la de ternera Bs 118; las fajitas de carne o pollo (Bs 94) son solo para llevar/delivery.",
+      "Eventos: atienden distintos tipos de eventos en sus diferentes ambientes; los menús para eventos se consultan con el equipo de reservas (+591 7815 9300, reservas@elarrierobo.com).",
+      "En la barra hay singani sour, Bloody Mary, cócteles clásicos y tragos refrescantes; no hay carta de bebidas con precios publicada: se consulta en el salón o por WhatsApp.",
       "Para grupos de más de 12 personas hay que coordinar con el equipo de reservas (+591 7815 9300).",
       "Tienen una amplia bodega de vinos nacionales e internacionales y una barra de coctelería que destaca productos nacionales, como el singani sour.",
       "Desde 2018 TripAdvisor los distingue como la mejor parrilla de Santa Cruz de la Sierra; también tienen el Certificado de Excelencia y el Travellers' Choice 2021.",
@@ -271,7 +313,7 @@
     for (const cat of ARRIERO.menu) {
       for (const it of cat.items) {
         out[it.id] = { id: it.id, name: it.name, price: it.price, kind: KIND[cat.id] || "main", cat: cat.id,
-          size: null, desc: it.desc || "", veg: !!it.veg, hot: !!it.hot, occasional: !!it.occasional };
+          size: null, desc: it.desc || "", veg: !!it.veg, hot: !!it.hot, occasional: !!it.occasional, deliveryOnly: !!it.deliveryOnly };
       }
     }
     for (const grp of ARRIERO.addons) {
@@ -281,6 +323,13 @@
       }
     }
     for (const d of ARRIERO.drinks) out[d.id] = { id: d.id, name: d.name, price: d.price, kind: "drink", cat: "bebidas", size: null, desc: "", veg: true, hot: false, occasional: false };
+    // precio de pedido (para llevar/delivery) y platos solo de salón
+    const tk = ARRIERO.takeaway || { dineInOnly: [], prices: {} };
+    for (const id of Object.keys(out)) {
+      out[id].dineInOnly = tk.dineInOnly.includes(id);
+      out[id].orderPrice = tk.prices[id] != null ? tk.prices[id] : out[id].price;
+      out[id].photo = (ARRIERO.photos || {})[id] || null;
+    }
     return out;
   };
 

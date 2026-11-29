@@ -191,8 +191,12 @@ async function runNvidia({ messages, channel, live, guardedRun, emitText, flush 
   const join = textJoiner(emitText);
   for (let round = 0; round < MAX_ROUNDS; round++) {
     msgs[0].content = STATIC + "\n\n" + live();
+    // Nemotron: el razonamiento ("reasoning_content") nunca se muestra al cliente. Por defecto sin "thinking" para responder rápido;
+    // ARRIERIA_NVIDIA_THINKING=1 lo activa (más lento, a veces más preciso con herramientas).
+    const thinking = process.env.ARRIERIA_NVIDIA_THINKING === "1";
     const stream = await client.chat.completions.create({ model, messages: msgs, tools: openaiTools(), tool_choice: "auto", stream: true,
-      temperature: 0.3, max_tokens: channel === "voice" ? 600 : 1200 });
+      temperature: 0.3, top_p: 0.95, max_tokens: thinking ? 8192 : (channel === "voice" ? 700 : 1500),
+      chat_template_kwargs: { enable_thinking: thinking } });
     const calls = []; let text = "";
     for await (const chunk of stream) {
       const d = chunk.choices && chunk.choices[0] && chunk.choices[0].delta; if (!d) continue;

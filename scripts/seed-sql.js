@@ -18,12 +18,13 @@ on conflict (id) do update set name = excluded.name, whatsapp = excluded.whatsap
   open_time = excluded.open_time, close_time = excluded.close_time, hours = excluded.hours, sort = excluded.sort;`);
 });
 
+// La base solo recibe pedidos (para llevar/delivery): precio = carta de pedidos [PED]; los platos solo de salón quedan inactivos.
 const cat = D.catalog();
 Object.values(cat).forEach((it, i) => {
   out.push(`insert into public.menu_items (id, name, kind, category, size, description, price, veg, active, sort)
-values (${q(it.id)}, ${q(it.name)}, ${q(it.kind)}, ${q(it.cat)}, ${q(it.size)}, ${q(it.desc || null)}, ${Number(it.price).toFixed(2)}, ${it.veg}, true, ${i})
+values (${q(it.id)}, ${q(it.name)}, ${q(it.kind)}, ${q(it.cat)}, ${q(it.size)}, ${q(it.desc || null)}, ${Number(it.orderPrice).toFixed(2)}, ${it.veg}, ${!it.dineInOnly}, ${i})
 on conflict (id) do update set name = excluded.name, kind = excluded.kind, category = excluded.category, size = excluded.size,
-  description = excluded.description, price = excluded.price, veg = excluded.veg, sort = excluded.sort;`);
+  description = excluded.description, price = excluded.price, veg = excluded.veg, active = excluded.active, sort = excluded.sort;`);
 });
 const ids = Object.keys(cat).map(q).join(", ");
 out.push(`-- platos que ya no están en data.js quedan inactivos (no se borran: hay pedidos que los referencian)

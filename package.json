@@ -2,7 +2,9 @@
   "name": "el-arriero",
   "private": true,
   "description": "El Arriero · sitio, asistente ArrierIA, seguimiento de pedidos y backoffice",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test tests/tools.test.js",
     "seed": "node scripts/seed-sql.js > supabase/seed.sql"
@@ -10,5 +12,8 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "openai": "^7.65.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
   }
 }

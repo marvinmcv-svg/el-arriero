@@ -106,7 +106,8 @@ test("detalles: validación de sucursal, hora, teléfono y servicio", () => {
   const t = mk();
   assert.ok(t.set_order_details({ branch: "Cochabamba" }).errors.length);
   assert.ok(t.set_order_details({ phone: "12345" }).errors.some((e) => e.field === "phone"));
-  assert.ok(t.set_order_details({ service: "delivery" }).errors.some((e) => /delivery/.test(e.error)));
+  assert.equal(t.set_order_details({ service: "delivery" }).errors.length, 0);   // [PED] despacho o retiro
+  assert.ok(t.set_order_details({ address: "x" }).errors.some((e) => e.field === "address"));
   t.set_order_details({ service: "pickup" });
   assert.ok(t.set_order_details({ when: "10:00" }).errors.some((e) => e.field === "when")); // antes de abrir
   assert.ok(t.set_order_details({ when: "14:00" }).errors.some((e) => /pasó/.test(e.error)));
@@ -126,23 +127,23 @@ test("reserva: fecha relativa y horario del día elegido", () => {
   assert.ok(t.set_order_details({ people: 20 }).big_group);
 });
 
-test("flujo feliz para llevar → WhatsApp a la sucursal y payload de backend", () => {
+test("flujo feliz para llevar → WhatsApp de pedidos y payload de backend", () => {
   const t = mk();
-  t.cart_add({ items: [{ item: "asado de tira" }, { item: "torta helada", qty: 2 }] });
+  t.cart_add({ items: [{ item: "tablita el arriero" }, { item: "torta helada", qty: 2 }] });
   t.set_order_details({ service: "pickup", when: "asap", name: "Ana", phone: "71234567" });
   const p = t.prepare_order();
-  assert.equal(p.ready, true); assert.equal(p.total_text, "Bs 310");
+  assert.equal(p.ready, true); assert.equal(p.total_text, "Bs 328");
   assert.equal(t.st.stage, "awaiting_confirmation");
   assert.ok(t.events.some((e) => e.type === "readback"));
   const r = t.place_order({ token: t.st.token });
   assert.ok(r.ok); assert.match(r.code, /^EA-[A-Z0-9]{5}$/);
   const payload = t._pending.backend;
   assert.equal(payload.channel, "arrieria"); assert.equal(payload.store, "santa-cruz");
-  assert.deepEqual(payload.items, [{ id: "asado-tira", qty: 1 }, { id: "torta-helada", qty: 2 }]);
+  assert.deepEqual(payload.items, [{ id: "tablita-arriero", qty: 1 }, { id: "torta-helada", qty: 2 }]);
   assert.ok(!("price" in payload.items[0]));
   t.finalizePlacement(null);
   const ev = t.events.find((e) => e.type === "order");
-  assert.ok(ev.url.startsWith("https://wa.me/59178159300?text="));
+  assert.ok(ev.url.startsWith("https://wa.me/59177010006?text="));   // WhatsApp de pedidos
   assert.match(decodeURIComponent(ev.url), /2× Torta helada — Bs 72/);
   assert.equal(t.st.stage, "placed"); assert.deepEqual(t.st.cart, {});
 });
@@ -222,7 +223,7 @@ test("seguimiento con backend: estado real + botón de seguimiento", async () =>
 });
 
 test("sanitizeState: ids desconocidos, cantidades, teléfono, tokens", () => {
-  const s = sanitizeState({ cart: { "bife-chorizo": 999, hackeado: 1, chorizo: -3 }, order: { branch: "x", phone: "abc", service: "delivery", when: "99:99" },
+  const s = sanitizeState({ cart: { "bife-chorizo": 999, hackeado: 1, chorizo: -3 }, order: { branch: "x", phone: "abc", service: "drone", when: "99:99" },
     history: [{ track: "no-es-uuid", cart: { chorizo: 1 } }, {}, {}, {}, {}], stage: "pwned", placed: { token: "t", url: "https://evil.com" } }, NOW);
   assert.deepEqual(s.cart, { "bife-chorizo": 50 });
   assert.deepEqual(s.order, { branch: "santa-cruz" }); // única sucursal: por defecto
@@ -264,4 +265,48 @@ test("token determinístico sobre carrito + datos", () => {
   const a = sanitizeState({ cart: { chorizo: 1, morcilla: 2 }, order: { name: "Ana" } }, NOW);
   const b = sanitizeState({ cart: { morcilla: 2, chorizo: 1 }, order: { name: "Ana" } }, NOW);
   assert.equal(confirmToken(a), confirmToken(b));
+});
+
+test("platos solo de salón no se piden; precios de la carta de pedidos", () => {
+  const t = mk();
+  const r = t.cart_add({ items: [{ item: "asado de tira" }, { item: "milanesa de pollo" }] });
+  assert.ok(r.issues.some((i) => i.salon_only));
+  assert.equal(t.st.cart["asado-tira"], undefined);
+  assert.equal(r.cart.total, 108);                                   // [PED] milanesa de pollo para llevar
+  assert.equal(t.get_item_details({ item: "mila-pollo" }).order_price_text, "Bs 108 para llevar/delivery");
+  assert.ok(t.search_menu({ query: "fajitas" }).results[0].delivery_only);
+});
+
+test("delivery: dirección, pin, mensaje y payload", () => {
+  const t = mk({ cart: { "chorizo": 2 }, pin: { lat: -17.77, lng: -63.19 } });
+  t.set_order_details({ service: "delivery", when: "asap", name: "Leo", phone: "61234567", address: "Calle Los Pinos 123, Equipetrol", reference: "Portón negro" });
+  assert.ok(t.request_location().ok);
+  assert.ok(t.events.some((e) => e.type === "location"));
+  const p = t.prepare_order();
+  assert.ok(p.ready); assert.match(p.summary, /DELIVERY/); assert.match(p.summary, /envío/);
+  t.place_order({ token: t.st.token });
+  const b = t._pending.backend;
+  assert.equal(b.service, "delivery"); assert.equal(b.address, "Calle Los Pinos 123, Equipetrol"); assert.equal(b.lat, -17.77);
+  t.finalizePlacement(null);
+  const txt = decodeURIComponent(t.events.find((e) => e.type === "order").url);
+  assert.match(txt, /delivery/); assert.match(txt, /Portón negro/); assert.match(txt, /maps\.google\.com\/\?q=-17\.77,-63\.19/);
+});
+
+test("delivery sin dirección ni pin no se prepara", () => {
+  const t = mk({ cart: { "chorizo": 1 } });
+  t.set_order_details({ service: "delivery", when: "asap", name: "Leo", phone: "61234567" });
+  assert.ok(t.prepare_order().missing.includes("address"));
+});
+
+test("reservas van al WhatsApp de reservas", () => {
+  const t = mk();
+  t.set_order_details({ service: "reserva", date: "mañana", time: "20:00", people: 2, name: "Ana", phone: "71234567" });
+  t.prepare_order(); t.place_order({ token: t.st.token }); t.finalizePlacement(null);
+  assert.ok(t.events.find((e) => e.type === "order").url.startsWith("https://wa.me/59178159300"));
+});
+
+test("sucursal: dirección, teléfonos y mapas", () => {
+  const b = mk().get_branches({}).branches[0];
+  assert.match(b.address, /San Martín/); assert.equal(b.whatsapp_pedidos, "+59177010006"); assert.equal(b.whatsapp_reservas, "+59178159300");
+  assert.ok(b.waze.startsWith("https://ul.waze.com"));
 });

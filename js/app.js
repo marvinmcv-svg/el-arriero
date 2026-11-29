@@ -15,9 +15,12 @@
     set(k, v, s) { try { (s ? sessionStorage : localStorage).setItem(k, JSON.stringify(v)); } catch (_) {} },
   };
   const waLink = (num, text) => "https://wa.me/" + num + "?text=" + encodeURIComponent(text);
-  const mapsLink = (b) => b && b.plus ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(b.plus)
+  const mapsLink = (b) => b && b.maps ? b.maps : b && b.plus ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(b.plus)
     : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("El Arriero parrilla Santa Cruz de la Sierra");
   const svc = D.config.services;
+  const ORDER_WA = D.config.ordersWhatsapp || BR[0].whatsapp, RES_WA = D.config.callCenter;
+  const fmtPhone = (n) => { const d = String(n).replace(/\D/g, "").replace(/^591/, ""); return "+591 " + (d.length === 8 ? d.slice(0, 4) + " " + d.slice(4) : d.length === 7 ? d.slice(0, 1) + " " + d.slice(1, 4) + " " + d.slice(4) : d); };
+  const unit = (it) => (it.orderPrice != null ? it.orderPrice : it.price);
 
   /* ---------------- toast ---------------- */
   let toastT;
@@ -45,7 +48,7 @@
       st.open ? `Hoy abiertos hasta las <b>${esc(st.until)}</b>` : `${esc(statusText(b, st))}`,
       `Todos los días: <b>${esc(tira.name)}</b> · ${money(tira.price)}`,
       `1er lugar <b>Mejor Servicio</b> · SUMMUM 2026`,
-      `Reservá por <b>WhatsApp</b> o con <b>ArrierIA</b>`,
+      `Reservas <b>${fmtPhone(RES_WA)}</b> · Delivery y para llevar <b>${fmtPhone(ORDER_WA)}</b>`,
       `Parrilla desde <b>1989</b>`,
     ].map((t) => `<span class="ticker__item">${icon("flame")}<span>${t}</span></span>`).join("");
     $("#ticker").innerHTML = items + items.replace(/<span class="ticker__item">/g, '<span class="ticker__item" aria-hidden="true">');
@@ -56,6 +59,7 @@
   function onScroll() {
     const tick = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--tick"), 10) || 48;
     hdr.classList.toggle("solid", scrollY > tick);
+    document.body.classList.toggle("scrolled", scrollY > tick);
     updateMbar();
   }
   addEventListener("scroll", onScroll, { passive: true });
@@ -94,6 +98,7 @@
       s.querySelectorAll("video").forEach((v) => (on && heroVisible ? v.play().catch(() => {}) : v.pause()));
     });
     $$("button", dots).forEach((b, j) => { b.setAttribute("aria-selected", String(j === cur)); b.tabIndex = j === cur ? 0 : -1; });
+    const hc = $("#herocount"); if (hc) hc.textContent = String(cur + 1).padStart(2, "0") + " / " + String(slides.length).padStart(2, "0");
     const light = slides[cur].dataset.tone === "light";
     hero.classList.toggle("on-light", light);
     hdr.classList.toggle("on-light", light);
@@ -126,6 +131,7 @@
   function renderOB() {
     fillBranchSelect($("#ob-branch"));
     if (!svc.pickup) $('[data-ob="pickup"]').hidden = true;
+    if (!svc.delivery && $('[data-ob="delivery"]')) $('[data-ob="delivery"]').hidden = true;
     const b = BR[0], st = H.status(b);
     $("#ob-status").innerHTML = st.open
       ? `<span class="dot"></span><span><b>Abierto ahora</b> · hasta las ${esc(st.until)}</span>`
@@ -164,7 +170,7 @@
   /* ---------------- reservas facts ---------------- */
   function renderResFacts() {
     const w = H.weekLabel(BR[0]);
-    $("#res-facts").innerHTML = w.map(([d, h]) => `<li><span>${esc(d)}</span>${esc(h)}</li>`).join("") + `<li><span>Reservas</span>+591 7815 9300</li>`;
+    $("#res-facts").innerHTML = w.map(([d, h]) => `<li><span>${esc(d)}</span>${esc(h)}</li>`).join("") + `<li><span>Reservas</span>${fmtPhone(RES_WA)}</li><li><span>Delivery</span>${fmtPhone(ORDER_WA)}</li>`;
   }
 
   /* ---------------- carta ---------------- */
@@ -181,15 +187,26 @@
     $("#tabs").innerHTML = D.menu.map((c) => `<button class="tab" role="tab" data-cat="${esc(c.id)}" aria-selected="${c.id === activeTab}">${esc(c.name)}</button>`).join("")
       + D.addons.map((g) => `<button class="tab" role="tab" data-cat="${esc(g.id)}" aria-selected="${g.id === activeTab}">${esc(g.name)}</button>`).join("");
   }
+  const CAT_ICON = { entradas: "entradas", ensaladas: "ensaladas", parrilla: "parrilla", milanesas: "milanesas", otras: "otras", pescados: "pescados", postres: "postres", guarniciones: "guarniciones" };
+  function bubble(it) {
+    const c = CAT[it.id] || it;
+    return c.photo ? `<img class="mi__thumb" src="/${esc(c.photo)}.webp" width="62" height="62" alt="" loading="lazy">`
+      : `<span class="mi__icon" aria-hidden="true"><svg><use href="#c-${CAT_ICON[c.cat] || "parrilla"}"/></svg></span>`;
+  }
+  function addBtn(it) {
+    const c = CAT[it.id] || it;
+    return c.dineInOnly ? `<a class="salon" href="#pedir" data-intent="reserva" title="Este plato se sirve solo en el salón">Solo en el salón</a>`
+      : `<button class="plus" data-add="${esc(c.id)}" aria-label="Agregar ${esc(c.name)}">${icon("plus")}</button>`;
+  }
   function renderMenu() {
     renderTabs();
     const cat = D.menu.find((c) => c.id === activeTab) || D.addons.find((g) => g.id === activeTab);
     const list = $("#menulist");
     list.innerHTML = cat.items.map((it) => `<li class="mi">
-        ${D.photos && D.photos[it.id] ? `<img class="mi__thumb" src="/${esc(D.photos[it.id])}-sm.webp" width="64" height="64" alt="" loading="lazy">` : ""}
-        <div class="mi__body"><h3 class="mi__name">${esc(it.name)} ${tagHTML(it)}</h3>${it.desc && !it.occasional ? `<p class="mi__desc">${esc(it.desc)}</p>` : it.desc ? `<p class="mi__desc">${esc(it.desc)}</p>` : ""}</div>
+        ${bubble(it)}
+        <div class="mi__body"><h3 class="mi__name">${esc(it.name)} ${tagHTML(it)}</h3>${it.desc ? `<p class="mi__desc">${esc(it.desc)}</p>` : ""}${CAT[it.id].deliveryOnly ? `<p class="mi__desc mi__note">Solo para llevar y delivery</p>` : !CAT[it.id].dineInOnly && CAT[it.id].orderPrice !== it.price ? `<p class="mi__desc mi__note">Para llevar ${money(CAT[it.id].orderPrice)}</p>` : ""}</div>
         <span class="mi__price"><small>Bs</small>${esc(it.price)}</span>
-        <button class="plus" data-add="${esc(it.id)}" aria-label="Agregar ${esc(it.name)}">${icon("plus")}</button></li>`).join("");
+        ${addBtn(it)}</li>`).join("");
     list.classList.toggle("clip", cat.items.length > 6);
     $("#menumore").textContent = "Ver los " + cat.items.length + " ↓";
   }
@@ -211,7 +228,7 @@
       return `<article class="fcard reveal">
         <div class="fcard__art"><img src="/${esc(f.img)}.webp" width="1000" height="1250" alt="${esc(it.name)} de El Arriero" loading="lazy"><span class="fcard__tag">${esc(f.tag)}</span></div>
         <div class="fcard__body"><h3>${esc(it.name)}</h3><p>${esc(f.desc)}</p>
-          <div class="fcard__foot"><span class="fcard__price"><small>Bs</small>${esc(it.price)}</span><button class="plus" data-add="${esc(it.id)}" aria-label="Agregar ${esc(it.name)}">${icon("plus")}</button></div></div>
+          <div class="fcard__foot"><span class="fcard__price"><small>Bs</small>${esc(it.price)}</span>${addBtn(it)}</div></div>
       </article>`;
     }).join("");
   }
@@ -220,14 +237,18 @@
   function renderBar() {
     $("#bar-quote").textContent = "“" + D.bar.quote + "”";
     $("#bar-lede").textContent = D.bar.lede;
-    $("#bar-sour").textContent = D.bar.sour;
+    const vino = D.reels.find((r) => /vino/.test(r.src));
+    $("#drinks").innerHTML = (vino ? `<figure class="drink drink--wine reveal"><div class="drink__img"><video muted playsinline loop preload="none" poster="/${esc(vino.src)}.webp" data-inview aria-label="Una copa de vino servida en El Arriero"><source src="/${esc(vino.src)}.mp4" type="video/mp4"></video></div>
+        <figcaption><b>La bodega</b><span>Vinos nacionales e internacionales para cada corte. Pedí la carta de vinos en la mesa.</span></figcaption></figure>` : "")
+      + D.bar.items.map((d) => `<figure class="drink reveal"><a class="drink__img" href="${esc(d.src)}" target="_blank" rel="noopener" aria-label="Ver ${esc(d.title)} en Instagram"><img src="/${esc(d.img)}-sm.webp" width="420" height="525" alt="${esc(d.title)} en la barra de El Arriero" loading="lazy"></a>
+        <figcaption><b>${esc(d.title)}</b><span>${esc(d.text)}</span></figcaption></figure>`).join("");
   }
   function renderGallery() {
     $("#gallery").innerHTML = D.gallery.map((g) => `<figure class="reveal"><img src="/${esc(g.img)}.webp" width="1000" height="${g.tall ? 1250 : 1000}" alt="${esc(g.alt)}" loading="lazy"><figcaption>${esc(g.alt)}</figcaption></figure>`).join("");
   }
   function renderReels() {
     if (!D.reels.length) { $("#reels").hidden = true; return; }
-    $("#reel-rail").innerHTML = D.reels.map((r) => `<a class="reel" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="Ver en Instagram: ${esc(r.caption)}">
+    $("#reel-rail").innerHTML = D.reels.filter((r) => !/vino/.test(r.src)).map((r) => `<a class="reel" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="Ver en Instagram: ${esc(r.caption)}">
       <div class="reelcard"><video muted playsinline loop preload="none" poster="/${esc(r.src)}.webp" data-inview><source src="/${esc(r.src)}.mp4" type="video/mp4"></video><span class="reelcard__tag">${icon("ig")}Ver en Instagram</span></div>
       <p>${esc(r.caption)}</p></a>`).join("");
   }
@@ -250,16 +271,17 @@
 
   /* ---------------- cart ---------------- */
   let cart = store.get("arriero_cart", {});
-  for (const k of Object.keys(cart)) if (!CAT[k]) delete cart[k];
-  const cartLines = () => Object.entries(cart).filter(([id, q]) => CAT[id] && q > 0).map(([id, q]) => ({ ...CAT[id], qty: q, line: CAT[id].price * q }));
+  for (const k of Object.keys(cart)) if (!CAT[k] || CAT[k].dineInOnly) delete cart[k];
+  const cartLines = () => Object.entries(cart).filter(([id, q]) => CAT[id] && q > 0).map(([id, q]) => ({ ...CAT[id], price: unit(CAT[id]), qty: q, line: unit(CAT[id]) * q }));
   const cartTotal = () => cartLines().reduce((s, l) => s + l.line, 0);
   const cartCount = () => cartLines().reduce((s, l) => s + l.qty, 0);
   function saveCart() { store.set("arriero_cart", cart); renderCart(); }
   function addToCart(id, qty) {
     if (!CAT[id]) return;
+    if (CAT[id].dineInOnly) { toast(`<b>${esc(CAT[id].name)}</b> se sirve solo en el salón. ¡Reservá tu mesa!`); return; }
     cart[id] = Math.min(50, (cart[id] || 0) + (qty || 1)); saveCart();
     const c = $("#cartcount"); c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump");
-    toast(`Agregado: <b>${esc(CAT[id].name)}</b> · ${money(CAT[id].price)}`);
+    toast(`Agregado: <b>${esc(CAT[id].name)}</b> · ${money(unit(CAT[id]))}`);
   }
   function setQty(id, q) { if (q <= 0) delete cart[id]; else cart[id] = Math.min(50, q); saveCart(); }
   function renderCart() {
@@ -296,14 +318,16 @@
 
   /* ---------------- funnel ---------------- */
   const F = { step: 1, intent: null, branch: BR[0].id, date: "", time: "", people: 2, occasion: "", topic: "", question: "",
-    name: "", phone: "", when: "asap", note: "", clientRef: null, sent: null, error: "" };
+    name: "", phone: "", when: "asap", note: "", address: "", reference: "", pin: null, clientRef: null, sent: null, error: "" };
   Object.assign(F, store.get("arriero_funnel", {}, true), { step: 1, sent: null, error: "" });
-  const saveF = () => store.set("arriero_funnel", { name: F.name, phone: F.phone, branch: F.branch }, true);
+  const saveF = () => store.set("arriero_funnel", { name: F.name, phone: F.phone, branch: F.branch, address: F.address, reference: F.reference }, true);
+  const isOrder = () => F.intent === "pickup" || F.intent === "delivery";
   const INTENTS = [
     { id: "reserva", ic: "table", t: "Reservar mesa", s: "Elegí día, hora y cuántos son" },
     { id: "pickup", ic: "store", t: "Para llevar", s: "Armá tu pedido y pasá a retirarlo" },
+    { id: "delivery", ic: "bike", t: "Delivery", s: "Te lo llevamos a tu casa" },
     { id: "consulta", ic: "q", t: "Consulta", s: "Eventos, vinos, lo que quieras" },
-  ].filter((x) => x.id !== "pickup" || svc.pickup);
+  ].filter((x) => (x.id !== "pickup" || svc.pickup) && (x.id !== "delivery" || svc.delivery));
   const OCC = ["Cumpleaños", "Aniversario", "Negocios", "Celebración", "Solo comer rico"];
   const TOPICS = ["Evento o grupo grande", "Carta de vinos", "Horarios", "Otro"];
   const branchById = (id) => BR.find((b) => b.id === id) || BR[0];
@@ -330,6 +354,14 @@
       L.push("💰 Total: " + money(cartTotal()));
       L.push("🕗 Retiro: " + (F.when === "asap" ? "lo antes posible" : F.when));
       L.push("📍 " + (b.short || b.name));
+    } else if (F.intent === "delivery") {
+      L.push("¡Hola El Arriero! Quiero hacer un pedido para delivery 🛵");
+      cartLines().forEach((l) => L.push(`• ${l.qty}× ${l.name} — ${money(l.line)}`));
+      L.push("💰 Total: " + money(cartTotal()) + " + envío (me lo cotizan por acá)");
+      L.push("🕗 Entrega: " + (F.when === "asap" ? "lo antes posible" : F.when));
+      if (F.address) L.push("🏠 Dirección: " + F.address);
+      if (F.reference) L.push("📌 Referencia: " + F.reference);
+      if (F.pin) L.push("📍 Ubicación: https://maps.google.com/?q=" + F.pin.lat + "," + F.pin.lng);
     } else if (F.intent === "consulta") {
       L.push("¡Hola El Arriero! Tengo una consulta" + (F.topic ? " sobre " + F.topic.toLowerCase() : "") + ".");
       if (F.question) L.push(F.question);
@@ -360,9 +392,9 @@
           ${field("people", "Personas", `<input id="f-people" type="number" min="1" max="200" value="${esc(F.people)}" required>`)}</div>
           ${big ? `<p class="fmsg fmsg--ok">Para más de ${D.config.bigGroup} personas te atiende nuestro equipo de reservas: igual mandanos el mensaje y lo coordinamos.</p>` : ""}
           <div class="field"><span class="lbl">Ocasión (opcional)</span><div class="fchips">${OCC.map((o) => `<button type="button" class="fchip" data-occ="${esc(o)}" aria-pressed="${F.occasion === o}">${esc(o)}</button>`).join("")}</div></div>`;
-      } else if (F.intent === "pickup") {
+      } else if (isOrder()) {
         const lines = cartLines();
-        h = `<h3>Tu pedido para llevar</h3><p>Sumá de la carta o buscá acá abajo.</p>
+        h = `<h3>Tu pedido ${F.intent === "delivery" ? "para delivery" : "para llevar"}</h3><p>Sumá de la carta o buscá acá abajo. Algunos cortes se sirven solo en el salón.</p>
           <div class="mini-cart">${lines.length ? `<ul>${lines.map((l) => `<li><span>${l.qty}× ${esc(l.name)}</span><span>${money(l.line)}</span></li>`).join("")}<li class="tot"><span>Total</span><span>${money(cartTotal())}</span></li></ul>
             <button type="button" class="btn btn--sm btn--ghost" data-open-cart style="margin-top:10px">Editar cantidades</button>` : `<p style="margin:0;opacity:.75">Todavía no agregaste nada.</p>`}</div>
           <div class="picker"><label class="sr-only" for="f-search">Buscar en la carta</label><input id="f-search" type="search" placeholder="Buscar: bife, milanesa, flan…" class="field"><div id="pick-list"></div></div>`;
@@ -374,14 +406,17 @@
       }
     } else if (F.step === 3) {
       const b = branchById(F.branch), st = H.status(b);
-      h = `<h3>Tus datos</h3><p>Usamos tu WhatsApp para confirmarte${F.intent === "pickup" ? " y para el seguimiento del pedido" : ""}.</p>
+      h = `<h3>Tus datos</h3><p>Usamos tu WhatsApp para confirmarte${isOrder() ? " y para el seguimiento del pedido" : ""}.</p>
         <div class="row2">${field("name", "Nombre", `<input id="f-name" autocomplete="name" value="${esc(F.name)}" required maxlength="60">`)}
         ${field("phone", "Tu WhatsApp", `<input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="7xxxxxxx" value="${esc(F.phone)}" required maxlength="16">`, "8 dígitos, empieza con 6 o 7")}</div>
         ${field("branch", "Sucursal", `<select id="f-branch">${BR.map((x) => `<option value="${esc(x.id)}" ${x.id === F.branch ? "selected" : ""}>${esc(x.short || x.name)} · ${esc(statusText(x))}</option>`).join("")}</select>`, esc(statusText(b, st)))}
-        ${F.intent === "pickup" ? `<div class="field"><span class="lbl">¿Cuándo pasás?</span><div class="fchips">
+        ${F.intent === "delivery" ? `${field("address", "Dirección de entrega", `<input id="f-address" autocomplete="street-address" value="${esc(F.address)}" maxlength="160" placeholder="Barrio, calle, número" required>`)}
+            ${field("reference", "Referencia (opcional)", `<input id="f-reference" value="${esc(F.reference)}" maxlength="160" placeholder="Portón negro, frente al parque…">`)}
+            <div class="field"><button type="button" class="btn btn--sm btn--ghost" id="f-pin">📍 ${F.pin ? "Ubicación compartida ✓" : "Compartir mi ubicación"}</button><span class="hint">El costo de envío te lo cotizamos por WhatsApp.</span></div>` : ""}
+        ${isOrder() ? `<div class="field"><span class="lbl">${F.intent === "delivery" ? "¿Cuándo lo querés?" : "¿Cuándo pasás?"}</span><div class="fchips">
             <button type="button" class="fchip" data-when="asap" aria-pressed="${F.when === "asap"}">Lo antes posible</button>
             <button type="button" class="fchip" data-when="pick" aria-pressed="${F.when !== "asap"}">Elegir hora</button></div></div>
-            ${F.when !== "asap" ? field("when", "Hora de retiro (hoy)", `<input id="f-when" type="time" step="900" value="${esc(F.when === "pick" ? "" : F.when)}">`) : ""}` : ""}
+            ${F.when !== "asap" ? field("when", F.intent === "delivery" ? "Hora de entrega (hoy)" : "Hora de retiro (hoy)", `<input id="f-when" type="time" step="900" value="${esc(F.when === "pick" ? "" : F.when)}">`) : ""}` : ""}
         ${field("note", "Nota (opcional)", `<textarea id="f-note" maxlength="300" placeholder="${F.intent === "reserva" ? "Silla para bebé, mesa en el ventanal…" : "Término de la carne, sin sal…"}">${esc(F.note)}</textarea>`)}`;
     } else if (F.step === 4) {
       if (F.sent) {
@@ -400,13 +435,13 @@
           : `<button type="button" class="btn btn--whatsapp btn--lg" id="f-send">${icon("wa")}Enviar por WhatsApp</button>`) : ""}</div>`;
     }
     P.innerHTML = h;
-    if (F.step === 2 && F.intent === "pickup") renderPicker("");
+    if (F.step === 2 && isOrder()) renderPicker("");
     updatePreview();
   }
   function renderPicker(q) {
     const n = q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const items = Object.values(CAT).filter((it) => !n || (it.name + " " + it.desc).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(n)).slice(0, 40);
-    $("#pick-list").innerHTML = items.map((it) => `<div class="picker__item"><span>${esc(it.name)} · <b>${money(it.price)}</b></span><button type="button" data-add="${esc(it.id)}">+ Agregar</button></div>`).join("")
+    const items = Object.values(CAT).filter((it) => !it.dineInOnly).filter((it) => !n || (it.name + " " + it.desc).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(n)).slice(0, 40);
+    $("#pick-list").innerHTML = items.map((it) => `<div class="picker__item"><span>${esc(it.name)} · <b>${money(unit(it))}</b></span><button type="button" data-add="${esc(it.id)}">+ Agregar</button></div>`).join("")
       || `<p style="padding:14px;margin:0;opacity:.7">No encontramos eso en la carta.</p>`;
   }
   function setErr(id, msg) { const f = $(`[data-f="${id}"]`); if (!f) return !msg; f.classList.toggle("err", !!msg); $(".errmsg", f).textContent = msg || ""; return !msg; }
@@ -416,7 +451,8 @@
     if (F.step === 2 && F.intent === "consulta") F.question = v("question") || "";
     if (F.step === 3) {
       F.name = v("name") || ""; F.phone = v("phone") || ""; F.branch = v("branch") || F.branch; F.note = v("note") || "";
-      if (F.intent === "pickup" && F.when !== "asap") F.when = v("when") || "pick";
+      if (isOrder() && F.when !== "asap") F.when = v("when") || "pick";
+      if (F.intent === "delivery") { F.address = v("address") || ""; F.reference = v("reference") || ""; }
       saveF();
     }
   }
@@ -434,13 +470,14 @@
       }
       return ok;
     }
-    if (F.step === 2 && F.intent === "pickup") { if (!cartLines().length) { toast("Agregá al menos un plato 🙂"); return false; } return true; }
+    if (F.step === 2 && isOrder()) { if (!cartLines().length) { toast("Agregá al menos un plato 🙂"); return false; } return true; }
     if (F.step === 2 && F.intent === "consulta") return true;
     if (F.step === 3) {
       let ok = true;
       ok = setErr("name", F.name.length < 2 ? "¿Cómo te llamás?" : "") && ok;
       ok = setErr("phone", validPhone(F.phone) ? "" : "Revisá tu número: 8 dígitos, empieza con 6 o 7.") && ok;
-      if (F.intent === "pickup") {
+      if (F.intent === "delivery") ok = setErr("address", F.address.length < 5 && !F.pin ? "Escribí tu dirección o compartí tu ubicación." : "") && ok;
+      if (isOrder()) {
         const b = branchById(F.branch), st = H.status(b);
         if (F.when === "asap" && !st.open) { toast("Ahora estamos cerrados: elegí una hora de retiro."); ok = false; }
         if (F.when !== "asap") {
@@ -470,6 +507,13 @@
     if (t.closest("#f-back")) { readStep(); goStep(F.step - 1); return; }
     if (t.closest("#f-next")) { readStep(); if (validStep()) goStep(F.step + 1); return; }
     if (t.closest("#f-send")) { sendFunnel(); return; }
+    if (t.closest("#f-pin")) {
+      readStep();
+      if (!navigator.geolocation) { toast("Tu navegador no permite compartir ubicación."); return; }
+      navigator.geolocation.getCurrentPosition((p) => { F.pin = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }; renderFunnel(); },
+        () => toast("No pudimos obtener tu ubicación. Escribí la dirección."), { timeout: 10000 });
+      return;
+    }
     if (t.closest("#f-new")) { F.sent = null; F.clientRef = null; F.intent = null; goStep(1); }
   });
   $("#fpanel").addEventListener("input", (e) => {
@@ -481,8 +525,10 @@
     if (!CFG.supabaseUrl || !CFG.supabaseKey) return { offline: true };
     const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 8000);
     const lines = cartLines();
-    const payload = { client_ref: F.clientRef, channel: "web", store: F.branch, service: "pickup",
-      customer_name: F.name, customer_phone: validPhone(F.phone), address: null, reference: null, lat: null, lng: null,
+    const dl = F.intent === "delivery";
+    const payload = { client_ref: F.clientRef, channel: "web", store: F.branch, service: dl ? "delivery" : "pickup",
+      customer_name: F.name, customer_phone: validPhone(F.phone), address: dl ? F.address || null : null, reference: dl ? F.reference || null : null,
+      lat: dl && F.pin ? F.pin.lat : null, lng: dl && F.pin ? F.pin.lng : null,
       scheduled_for: F.when === "asap" ? null : F.when, notes: F.note || null, items: lines.map((l) => ({ id: l.id, qty: l.qty })) };
     try {
       const r = await fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/place_order", {
@@ -519,7 +565,7 @@
     let code = null, track = null;
     // pre-abrimos la ventana para que el bloqueador de pop-ups no la frene
     const win = window.open("", "_blank");
-    if (F.intent === "pickup") {
+    if (isOrder()) {
       if (!F.clientRef) F.clientRef = "web-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
       const r = await placeOrderRPC();
       if (r.error) {
@@ -528,13 +574,13 @@
       }
       if (r.ok) {
         code = r.code; track = (CFG.siteUrl || location.origin).replace(/\/$/, "") + (CFG.trackPath || "/seguimiento/") + "?t=" + r.tracking_token;
-        saveHistory({ at: Date.now(), branch: F.branch, service: "pickup", cart: { ...cart }, code, track: r.tracking_token });
-      } else saveHistory({ at: Date.now(), branch: F.branch, service: "pickup", cart: { ...cart } });
+        saveHistory({ at: Date.now(), branch: F.branch, service: F.intent, cart: { ...cart }, code, track: r.tracking_token });
+      } else saveHistory({ at: Date.now(), branch: F.branch, service: F.intent, cart: { ...cart } });
     }
-    const wa = waLink(b.whatsapp, waText(code, track));
+    const wa = waLink(isOrder() ? (b.whatsapp || ORDER_WA) : (b.reservations || RES_WA), waText(code, track));
     F.sent = { code, track, wa };
     if (win) win.location.href = wa; else location.href = wa;
-    if (F.intent === "pickup") { cart = {}; saveCart(); F.clientRef = null; }
+    if (isOrder()) { cart = {}; saveCart(); F.clientRef = null; F.pin = null; }
     sending = false; renderFunnel();
   }
 
@@ -550,16 +596,17 @@
         <h3>${esc(b.name)}</h3>
         ${b.address ? `<p>${esc(b.address)}</p>` : `<p style="opacity:.7;margin:0 0 6px">Santa Cruz de la Sierra, Bolivia</p>`}
         <table class="hours"><caption class="sr-only">Horarios</caption>${rows}</table>
-        <div class="ctas"><a class="btn btn--primary" href="#pedir" data-intent="reserva">Reservar mesa</a><a class="btn btn--outline" href="${esc(mapsLink(b))}" target="_blank" rel="noopener">Cómo llegar ↗</a></div>
+        <div class="ctas"><a class="btn btn--primary" href="#pedir" data-intent="reserva">Reservar mesa</a><a class="btn btn--outline" href="${esc(mapsLink(b))}" target="_blank" rel="noopener">Google Maps ↗</a>${b.waze ? `<a class="btn btn--outline" href="${esc(b.waze)}" target="_blank" rel="noopener">Waze ↗</a>` : ""}</div>
       </div>
       <div class="bcard reveal in"><p class="eyebrow">Contacto</p><div class="blinks">
-        <a href="https://wa.me/${esc(b.whatsapp)}" target="_blank" rel="noopener">${icon("wa")}<span>WhatsApp<small>+591 7815 9300</small></span></a>
-        <a href="tel:+${esc(D.config.callCenter)}">${icon("phone")}<span>Llamar<small>Equipo de reservas</small></span></a>
+        <a href="https://wa.me/${esc(b.reservations || RES_WA)}" target="_blank" rel="noopener">${icon("wa")}<span>Reservas<small>${fmtPhone(b.reservations || RES_WA)}</small></span></a>
+        <a href="https://wa.me/${esc(b.whatsapp || ORDER_WA)}" target="_blank" rel="noopener">${icon("wa")}<span>Delivery y para llevar<small>${fmtPhone(b.whatsapp || ORDER_WA)}</small></span></a>
+        ${D.config.landline ? `<a href="tel:${esc(D.config.landline)}">${icon("phone")}<span>Teléfono fijo<small>${fmtPhone(D.config.landline)}</small></span></a>` : ""}
         <a href="mailto:${esc(D.config.email)}">${icon("mail")}<span>Correo<small>${esc(D.config.email)}</small></span></a>
         <a href="${esc(D.config.instagram)}" target="_blank" rel="noopener">${icon("ig")}<span>Instagram<small>@elarriero.bo</small></span></a>
       </div></div>`;
     $("#fg-maps").href = mapsLink(b);
-    const pill = `<div class="band" style="grid-column:1/-1"><span><b>¿Grupo de más de ${D.config.bigGroup}?</b><br>Coordiná con el equipo de reservas al +591 7815 9300 o a ${esc(D.config.email)}.</span><a class="btn btn--dark" href="https://wa.me/${esc(D.config.callCenter)}?text=${encodeURIComponent("¡Hola! Quisiera reservar para un grupo grande.")}" target="_blank" rel="noopener">${icon("wa")}Hablar con reservas</a></div>`;
+    const pill = `<div class="band" style="grid-column:1/-1"><span><b>¿Grupo de más de ${D.config.bigGroup}?</b><br>Coordiná con el equipo de reservas al ${fmtPhone(RES_WA)} o a ${esc(D.config.email)}.</span><a class="btn btn--dark" href="https://wa.me/${esc(D.config.callCenter)}?text=${encodeURIComponent("¡Hola! Quisiera reservar para un grupo grande.")}" target="_blank" rel="noopener">${icon("wa")}Hablar con reservas</a></div>`;
     $("#visit").insertAdjacentHTML("beforeend", pill);
   }
 
@@ -685,8 +732,8 @@
   }
   function cardCart(c) {
     const lines = Object.entries(c || {}).filter(([id]) => CAT[id]);
-    const tot = lines.reduce((s, [id, q]) => s + CAT[id].price * q, 0);
-    const html = `<h4>Tu pedido</h4>${lines.length ? `<ul>${lines.map(([id, q]) => `<li><span>${q}× ${esc(CAT[id].name)}</span><span>${money(CAT[id].price * q)}</span></li>`).join("")}<li class="tot"><span>Total</span><span>${money(tot)}</span></li></ul>` : "<p style='margin:0'>Vacío</p>"}`;
+    const tot = lines.reduce((s, [id, q]) => s + unit(CAT[id]) * q, 0);
+    const html = `<h4>Tu pedido</h4>${lines.length ? `<ul>${lines.map(([id, q]) => `<li><span>${q}× ${esc(CAT[id].name)}</span><span>${money(unit(CAT[id]) * q)}</span></li>`).join("")}<li class="tot"><span>Total</span><span>${money(tot)}</span></li></ul>` : "<p style='margin:0'>Vacío</p>"}`;
     if (curCard) curCard.innerHTML = html;
     else { curCard = document.createElement("div"); curCard.className = "ccard"; curCard.innerHTML = html; log.appendChild(curCard); }
   }
