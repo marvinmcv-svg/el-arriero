@@ -147,11 +147,40 @@
     // Nuevo concepto del grupo, citado en la bio de IG ("Nuestro nuevo concepto: @caudilla.bo 🐎")
     sister: { name: "Caudilla", handle: "@caudilla.bo", url: "https://www.instagram.com/caudilla.bo/" },
 
+    // Fotos solo donde el caption del post nombra el plato.
     featured: [
-      { ref: "tablita-arriero", tag: "La de la casa", desc: "Asado de tira, el corte del día y chorizo, en una sola tabla." },
-      { ref: "asado-tira", tag: "Todos los días", desc: "El sabor de una tradición que se sirve todos los días." },
-      { ref: "bife-chorizo-brangus", tag: "Brangus boliviano", desc: "Bife de chorizo de carne Brangus, con sello de la Asociación Boliviana de Brangus." },
+      { ref: "asado-tira", tag: "Todos los días", img: "assets/ig/asado-de-tira", desc: "Nuestro asado de tira: el sabor de una tradición que se sirve todos los días.", src: "https://www.instagram.com/p/DfSzjpYs_ty/" },
+      { ref: "provolone", tag: "Para empezar", img: "assets/ig/provoleta-tomate", desc: "Hay sabores que hablan por sí solos: provoleta al tomate.", src: "https://www.instagram.com/p/Db9L-LWEf0E/" },
+      { ref: "salmon-parrilla", tag: "El otro lado de la parrilla", img: "assets/ig/salmon", desc: "Salmón en su punto justo.", src: "https://www.instagram.com/p/DdXTy8uFA3p/" },
+      { ref: "empanada-criolla", tag: "Para abrir el apetito", img: "assets/ig/empanadas", desc: "Empanaditas de carne cortada a cuchillo, para dar paso a una buena comida.", src: "https://www.instagram.com/p/De1_V2tsDjX/" },
     ],
+    // foto por plato de la carta (mismo criterio)
+    photos: {
+      "asado-tira": "assets/ig/asado-de-tira", "provolone": "assets/ig/provoleta-tomate", "salmon-parrilla": "assets/ig/salmon",
+      "empanada-criolla": "assets/ig/empanadas", "torta-helada": "assets/ig/torta-helada", "mila-rucula-ternera": "assets/ig/milanesa-rucula",
+      "mila-rucula-pollo": "assets/ig/milanesa-rucula", "mila-napo-ternera": "assets/ig/milanesas", "vegetales-salteados": "assets/ig/vegetales",
+    },
+    gallery: [
+      { img: "assets/ig/salon-jardin", alt: "El salón con jardín interior", tall: true },
+      { img: "assets/ig/terraza", alt: "La terraza de noche" },
+      { img: "assets/ig/mesa-reservada", alt: "Mesa reservada con servilleta bordada AR" },
+      { img: "assets/ig/servicio", alt: "Servicio de pan en la mesa", tall: true },
+      { img: "assets/ig/cocina", alt: "La cocina en plena parrilla" },
+      { img: "assets/ig/compartir", alt: "Platos al centro para compartir" },
+      { img: "assets/ig/mesa-lista", alt: "Preparando la mesa", tall: true },
+      { img: "assets/ig/equipo", alt: "Parte del equipo de El Arriero" },
+    ],
+    bar: {
+      title: "Bodega & barra",
+      lede: "Toda buena carne debe ser acompañada con un buen vino. Tenemos una amplia bodega de vinos nacionales e internacionales y una barra de coctelería que destaca nuestros productos nacionales.", // [HIST]
+      quote: "Una buena carne siempre acompañada de un buen vino.", // IG DeMvUkjDgA3
+      sour: "Los clásicos también llevan nuestro sello: un buen singani sour, preparado y servido al estilo de El Arriero.", // IG DfS0I53BQ9b
+    },
+    vacada: {
+      title: "Vacada III", names: ["Akira", "Yara", "Nara"],  // IG DdKbzfvFBmu
+      text: "Cada una tiene su propia historia. Una colección donde el arte, la tradición y la creatividad toman una nueva forma. Pedí el catálogo y conocelas a todas.",
+      img: "assets/ig/vacada-iii", url: "https://www.instagram.com/p/DdKbzfvFBmu/",
+    },
 
     // Una sola sede pública. Dirección NO publicada → falta confirmar.
     branches: [
@@ -163,10 +192,23 @@
         address: null, plus: null },
     ],
 
+    // IG DgNle2yDnzL (2026-11-26): "1er lugar en Mejor Restaurante de Carnes y Parrillas y Mejor Servicio, además de ser
+    // reconocido por su Mejor Ambiente y como el 2do Mejor Restaurante de Bolivia."
+    summum: {
+      year: 2026,
+      items: [
+        { rank: "1º", title: "Mejor Restaurante de Carnes y Parrillas" },
+        { rank: "1º", title: "Mejor Servicio" },
+        { rank: "★", title: "Mejor Ambiente" },
+        { rank: "2º", title: "Mejor Restaurante de Bolivia" },
+      ],
+      img: "assets/ig/summum-trofeos.webp", url: "https://www.instagram.com/p/DgNle2yDnzL/",
+    },
     awards: [
-      { year: 2017, name: "Certificado de Excelencia · TripAdvisor", img: "assets/brand/tripadvisor-2017.png" },   // [HIST] [HOME]
+      { year: 2026, name: "SUMMUM Bolivia · 1er lugar Carnes y Parrillas y Mejor Servicio", img: null, url: "https://www.instagram.com/p/DgNle2yDnzL/" },
+      { year: 2026, name: "Homenaje Camaral · Cámara de Diputados de Bolivia", img: "assets/ig/homenaje-camaral.webp", url: "https://www.instagram.com/p/DdpMI6tBR4g/" }, // IG DdpMI6tBR4g
       { year: 2021, name: "Travellers' Choice · TripAdvisor", img: "assets/brand/travellers-choice-2021.png" },  // [HOME]
-      { year: 2026, name: "Reconocimiento a la excelencia gastronómica · SUMMUM Bolivia", img: null },          // IG DgNle2yDnzL (2026-11-26)
+      { year: 2017, name: "Certificado de Excelencia · TripAdvisor", img: "assets/brand/tripadvisor-2017.png" },   // [HIST] [HOME]
     ],
 
     facts: [
@@ -177,7 +219,10 @@
       "Para grupos de más de 12 personas hay que coordinar con el equipo de reservas (+591 7815 9300).",
       "Tienen una amplia bodega de vinos nacionales e internacionales y una barra de coctelería que destaca productos nacionales, como el singani sour.",
       "Desde 2018 TripAdvisor los distingue como la mejor parrilla de Santa Cruz de la Sierra; también tienen el Certificado de Excelencia y el Travellers' Choice 2021.",
-      "En noviembre de 2026 recibieron el reconocimiento a la excelencia gastronómica de SUMMUM Bolivia.",
+      "En los premios SUMMUM Bolivia 2026, El Arriero ganó el 1er lugar como Mejor Restaurante de Carnes y Parrillas y Mejor Servicio, fue reconocido por su Mejor Ambiente y quedó 2do Mejor Restaurante de Bolivia.",
+      "En 2026 recibieron un Homenaje Camaral de la Cámara de Diputados de Bolivia por su trayectoria y su aporte a la gastronomía y la cultura del país.",
+      "Vacada III es la colección de arte de vacas de El Arriero (Akira, Yara y Nara); el catálogo se pide en el restaurante.",
+      "Tienen terraza y un salón con jardín interior.",
       "Sirven carne Brangus boliviana (bife de chorizo y ojo de bife Brangus).",
       "Entraña al limón, baby picaña y trucha a la diabla salen ocasionalmente: conviene preguntar a la sucursal.",
       "Su nuevo concepto se llama Caudilla (@caudilla.bo en Instagram).",
@@ -191,25 +236,31 @@
         "Realizamos una rigurosa selección de cada corte siguiendo un proceso de maduración. Queremos que los bolivianos se identifiquen y que los extranjeros se sorprendan. Así mantenemos nuestro sello: en El Arriero, la carne siempre es igual de buena.", // [HIST]
       ],
       timeline: [
-        { year: "1989", text: "Abrimos en La Paz." },
+        { year: "1989", text: "Abrimos en La Paz, como un sueño familiar." },
         { year: "2018", text: "TripAdvisor: mejor parrilla de Santa Cruz." },
-        { year: "2026", text: "Excelencia gastronómica SUMMUM Bolivia." },
+        { year: "2026", text: "Homenaje Camaral de la Cámara de Diputados." },
+        { year: "2026", text: "SUMMUM: Nº1 en Carnes y Parrillas y en Servicio." },
       ],
-      img: "assets/img/salon.webp",
+      quote: "El Arriero nunca fue solamente una parrilla. Es una historia de familia, de trabajo y de amor por lo nuestro.", // IG DdpMI6tBR4g
+      img: "assets/ig/salon-jardin.webp",
     },
 
     jobs: null,
-    reels: [],   // pendiente: videos de IG (ver README)
+    reels: [
+      { src: "assets/video/corte-a-punto", caption: "Distintos sabores y el cuidado en cada detalle.", url: "https://www.instagram.com/p/DcCVgVHBvx4/" },
+      { src: "assets/video/vino", caption: "Una buena carne siempre acompañada de un buen vino.", url: "https://www.instagram.com/p/DeMvUkjDgA3/" },
+      { src: "assets/video/mesa-servida", caption: "Cada visita empieza mucho antes del primer bocado.", url: "https://www.instagram.com/p/DbDyYdMhh4g/" },
+      { src: "assets/video/plato-estrella", caption: "Hay platos que no duran mucho en la mesa.", url: "https://www.instagram.com/p/Df44r3VBJuu/" },
+    ],
     feed: [
-      // Posts recientes de @elarriero.bo (sin imagen local: se muestran como tarjetas tipográficas)
-      { url: "https://www.instagram.com/p/DgNle2yDnzL/", alt: "Celebramos el reconocimiento a la excelencia gastronómica de SUMMUM Bolivia." },
-      { url: "https://www.instagram.com/p/DfS1Y7jppcu/", alt: "Siempre hay lugar para nuestra torta helada." },
-      { url: "https://www.instagram.com/p/DfS0m_kgyQu/", alt: "La mesa está lista. Solo faltás vos." },
-      { url: "https://www.instagram.com/p/Df44r3VBJuu/", alt: "Hay platos que no duran mucho en la mesa. Y este es uno de ellos." },
-      { url: "https://www.instagram.com/p/DfS0I53BQ9b/", alt: "Los clásicos también llevan nuestro sello: un buen singani sour." },
-      { url: "https://www.instagram.com/p/DfSzjpYs_ty/", alt: "Nuestro asado de tira: el sabor de una tradición que se sirve todos los días." },
-      { url: "https://www.instagram.com/p/DfSzBgfMXc6/", alt: "Hay gustos que no se negocian, como una buena milanesa." },
-      { url: "https://www.instagram.com/p/De1_V2tsDjX/", alt: "Empanaditas de carne, para abrir el apetito." },
+      { img: "assets/ig/summum-trofeos", url: "https://www.instagram.com/p/DgNle2yDnzL/", alt: "Premios SUMMUM Bolivia 2026" },
+      { img: "assets/ig/cortes-madurados", url: "https://www.instagram.com/p/DfSxoWiOfqF/", alt: "Cortes seleccionados y madurados" },
+      { img: "assets/ig/singani-sour", url: "https://www.instagram.com/p/DfS0I53BQ9b/", alt: "Singani sour al estilo El Arriero" },
+      { img: "assets/ig/asado-punto", url: "https://www.instagram.com/p/DbTPMZhlDki/", alt: "El punto justo de una buena carne" },
+      { img: "assets/ig/parrilla-mesa", url: "https://www.instagram.com/p/DeSN2NlpHdW/", alt: "El carácter de la parrilla" },
+      { img: "assets/ig/tragos-mesa", url: "https://www.instagram.com/p/DcPNiDjFP8U/", alt: "Brindar y compartir sin mirar el reloj" },
+      { img: "assets/ig/entradas", url: "https://www.instagram.com/p/DbLgz9ZlGI3/", alt: "Entradas para compartir" },
+      { img: "assets/ig/postre-final", url: "https://www.instagram.com/p/Dc4QtzbB_hV/", alt: "Un final que siempre vale la pena" },
     ],
   };
 

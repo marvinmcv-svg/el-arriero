@@ -99,7 +99,8 @@ npx vercel dev      # sitio + /api/arrieria en http://localhost:3000
 
 - Carta, precios, horarios, historia, distinciones: `js/data.js` (con la fuente en un comentario).
 - Banners del inicio: están en `index.html` (los precios deben coincidir con `data.js`).
-- Fotos: `assets/img/` (WebP). Las dos fotos actuales y los logos son de elarrierobo.com.
+- Fotos y videos: `assets/ig/`, `assets/hero/` y `assets/video/`, descargados de los posts de @elarriero.bo (cada uno referenciado a su post en `js/data.js`).
+  Una foto solo se asocia a un plato cuando el caption del post nombra ese plato (`featured`, `photos`).
 
 ## Falta confirmar con el dueño
 
@@ -112,6 +113,6 @@ Estos datos no son públicos, así que **no están en el sitio ni en el asistent
 - **Carta de bebidas y vinos con precios** (la carta web no los publica).
 - **Alérgenos** de cada plato. ArrierIA siempre pide consultar a la sucursal.
 - **Datos de factura** (NIT / razón social) si los quieren pedir en línea.
-- **Fotos y videos propios** de los platos (los posts de Instagram no fueron accesibles para descarga automática). Al tenerlos,
-  reemplazan el arte tipográfico de los banners y las tarjetas de “Los que siempre vuelven”.
+- **Fotos de los cortes premium** (Tablita El Arriero, bife de chorizo, ojo de bife, Brangus): no hay un post que los nombre,
+  así que hoy aparecen sin foto en la carta. Con una foto por corte se suman a `photos` en `js/data.js`.
 - **Año de llegada a Santa Cruz** para la línea de tiempo.

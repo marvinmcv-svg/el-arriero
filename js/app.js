@@ -39,13 +39,14 @@
   /* ---------------- ticker ---------------- */
   function buildTicker() {
     const b = BR[0], st = H.status(b);
-    const tab = CAT["tablita-arriero"], tira = CAT["asado-tira"];
+    const tira = CAT["asado-tira"];
     const items = [
-      `La de la casa: <b>${esc(tab.name)}</b> · ${money(tab.price)}`,
-      `Todos los días: <b>${esc(tira.name)}</b> · ${money(tira.price)}`,
+      `SUMMUM 2026 · <b>Nº1 en Carnes y Parrillas</b> de Bolivia`,
       st.open ? `Hoy abiertos hasta las <b>${esc(st.until)}</b>` : `${esc(statusText(b, st))}`,
-      `Reservá por <b>WhatsApp</b> o preguntale a <b>ArrierIA ✨</b>`,
-      `Excelencia gastronómica <b>SUMMUM Bolivia 2026</b>`,
+      `Todos los días: <b>${esc(tira.name)}</b> · ${money(tira.price)}`,
+      `1er lugar <b>Mejor Servicio</b> · SUMMUM 2026`,
+      `Reservá por <b>WhatsApp</b> o con <b>ArrierIA</b>`,
+      `Parrilla desde <b>1989</b>`,
     ].map((t) => `<span class="ticker__item">${icon("flame")}<span>${t}</span></span>`).join("");
     $("#ticker").innerHTML = items + items.replace(/<span class="ticker__item">/g, '<span class="ticker__item" aria-hidden="true">');
   }
@@ -138,32 +139,22 @@
     startFunnel(obIntent, { branch: $("#ob-branch").value });
   });
 
-  /* ---------------- distinciones ---------------- */
+  /* ---------------- premios ---------------- */
   function renderDiscover() {
-    const cards = [
-      { c: "red", k: "Desde 1989", t: "Más de 35 años de parrilla", p: "Empezamos en La Paz y hoy somos la parada obligatoria de Santa Cruz.", big: "35+" , href: "#historia" },
-      { c: "wine", k: "Noviembre 2026", t: "Excelencia SUMMUM Bolivia", p: "Reconocimiento a la excelencia gastronómica entre los restaurantes del país.", href: "https://www.instagram.com/p/DgNle2yDnzL/" },
-      { c: "teal", k: "TripAdvisor", t: "La mejor parrilla de Santa Cruz", p: "Desde 2018, junto al Certificado de Excelencia y el Travellers' Choice 2021.", img: "/assets/brand/travellers-choice-2021.png", href: "#historia" },
-      { c: "pink", k: "Carne Brangus", t: "Brangus boliviano", p: "Bife de chorizo y ojo de bife con sello de la Asociación Boliviana de Brangus.", img: "/assets/brand/brangus.png", href: "#destacados" },
-      { c: "peach", k: "Maduración", t: "Cada corte, seleccionado", p: "Rigurosa selección y un proceso de maduración que respeta cada corte.", href: "#carta" },
-      { c: "tan", k: "Bodega & barra", t: "Vinos y singani sour", p: "Bodega de vinos nacionales e internacionales y coctelería con productos nacionales.", href: "https://www.instagram.com/p/DfS0I53BQ9b/" },
-    ];
-    $("#disc-rail").innerHTML = cards.map((c) => {
-      const ext = /^https?:/.test(c.href);
-      return `<a class="dcard dcard--${c.c}" href="${esc(c.href)}"${ext ? ' target="_blank" rel="noopener"' : ""}>
-        <span class="dcard__dots" aria-hidden="true"></span>
-        <span class="dcard__k">${esc(c.k)}</span>
-        ${c.big ? `<span class="dcard__big" aria-hidden="true">${esc(c.big)}</span>` : ""}
-        ${c.img ? `<img class="dcard__img" src="${esc(c.img)}" alt="" width="150" height="150" loading="lazy">` : ""}
-        <span><h3 class="dcard__t">${esc(c.t)}</h3><p class="dcard__p">${esc(c.p)}</p></span></a>`;
+    const sm = D.summum;
+    $("#awards-list").innerHTML = sm.items.map((a) => `<li class="award"><span class="award__rank">${esc(a.rank)}</span>
+      <span class="award__t">${esc(a.title)}<small>SUMMUM Bolivia ${esc(sm.year)}</small></span></li>`).join("");
+    $("#award-strip").innerHTML = D.awards.filter((a) => !/SUMMUM/.test(a.name)).map((a) => {
+      const inner = `${a.img ? `<img src="/${esc(a.img)}" width="38" height="38" alt="" loading="lazy">` : ""}<span><span class="yr">${esc(a.year)}</span> · ${esc(a.name)}</span>`;
+      return a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${inner}</a>` : `<a href="#historia">${inner}</a>`;
     }).join("");
   }
   function railButtons() {
     $$(".rail-btn").forEach((btn) => {
-      const rail = btn.parentElement.querySelector(".rail");
+      const rail = document.getElementById(btn.dataset.rail); if (!rail) return;
       const upd = () => {
         const max = rail.scrollWidth - rail.clientWidth - 4;
-        $$(".rail-btn", btn.parentElement).forEach((b) => (b.disabled = b.dataset.dir === "-1" ? rail.scrollLeft <= 4 : rail.scrollLeft >= max));
+        $$(`.rail-btn[data-rail="${btn.dataset.rail}"]`).forEach((b) => (b.disabled = b.dataset.dir === "-1" ? rail.scrollLeft <= 4 : rail.scrollLeft >= max));
       };
       btn.addEventListener("click", () => rail.scrollBy({ left: +btn.dataset.dir * rail.clientWidth * .8, behavior: reduced ? "auto" : "smooth" }));
       rail.addEventListener("scroll", upd, { passive: true }); addEventListener("resize", upd); upd();
@@ -173,7 +164,7 @@
   /* ---------------- reservas facts ---------------- */
   function renderResFacts() {
     const w = H.weekLabel(BR[0]);
-    $("#res-facts").innerHTML = w.map(([d, h]) => `<li>${esc(d)} · ${esc(h)}</li>`).join("") + `<li>+591 7815 9300</li>`;
+    $("#res-facts").innerHTML = w.map(([d, h]) => `<li><span>${esc(d)}</span>${esc(h)}</li>`).join("") + `<li><span>Reservas</span>+591 7815 9300</li>`;
   }
 
   /* ---------------- carta ---------------- */
@@ -195,6 +186,7 @@
     const cat = D.menu.find((c) => c.id === activeTab) || D.addons.find((g) => g.id === activeTab);
     const list = $("#menulist");
     list.innerHTML = cat.items.map((it) => `<li class="mi">
+        ${D.photos && D.photos[it.id] ? `<img class="mi__thumb" src="/${esc(D.photos[it.id])}-sm.webp" width="64" height="64" alt="" loading="lazy">` : ""}
         <div class="mi__body"><h3 class="mi__name">${esc(it.name)} ${tagHTML(it)}</h3>${it.desc && !it.occasional ? `<p class="mi__desc">${esc(it.desc)}</p>` : it.desc ? `<p class="mi__desc">${esc(it.desc)}</p>` : ""}</div>
         <span class="mi__price"><small>Bs</small>${esc(it.price)}</span>
         <button class="plus" data-add="${esc(it.id)}" aria-label="Agregar ${esc(it.name)}">${icon("plus")}</button></li>`).join("");
@@ -206,32 +198,54 @@
   function renderAddons() {
     const blocks = D.addons.map((g) => `<div class="addon-card"><h3>${esc(g.name)}</h3><p>Sumale guarnición a tu corte.</p>
       <div class="chips">${g.items.map((it) => `<button class="chip" data-add="${esc(it.id)}">${icon("plus")}${esc(it.name)} <b>${money(it.price)}</b></button>`).join("")}</div></div>`);
-    blocks.push(`<div class="addon-card"><h3>Bodega &amp; barra</h3><p>Amplia bodega de vinos nacionales e internacionales y coctelería con productos nacionales, como nuestro singani sour.</p>
-      <div class="chips"><a class="chip" href="#pedir" data-intent="consulta">${icon("wine")}Consultar la carta de vinos</a></div></div>`);
+    blocks.push(`<div class="addon-card"><h3>Bodega &amp; barra</h3><p>Vinos nacionales e internacionales y coctelería con productos nacionales, como nuestro singani sour.</p>
+      <div class="chips"><a class="chip" href="#bodega">${icon("wine")}Ver la bodega</a><a class="chip" href="#pedir" data-intent="consulta">Consultar la carta de vinos</a></div></div>`);
     $("#addons").innerHTML = blocks.join("");
   }
   function gotoTab(id) { if (CAT && (D.menu.some((c) => c.id === id) || D.addons.some((g) => g.id === id))) { activeTab = id; renderMenu(); } }
 
   /* ---------------- featured ---------------- */
-  const ARTS = [
-    ["#3c1d59", "#ed1473", "#53c4c5", "#f9a772"],
-    ["#ed1473", "#6a3b95", "#f9a772", "#53c4c5"],
-    ["#53c4c5", "#6a3b95", "#170d20", "#f9a772"],
-  ];
-  function artSVG(p) {
-    return `<svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="600" height="600" fill="${p[0]}"/><use href="#blobA" fill="${p[1]}" transform="translate(120 60) scale(.8)"/><use href="#blobA" fill="url(#halftone)" transform="translate(120 60) scale(.8)"/><use href="#blobB" fill="${p[2]}"/><use href="#blobC" fill="${p[3]}"/></svg>`;
-  }
   function renderFeatured() {
-    $("#featured").innerHTML = D.featured.map((f, i) => {
+    $("#featured").innerHTML = D.featured.map((f) => {
       const it = CAT[f.ref];
       return `<article class="fcard reveal">
-        <div class="fcard__art">${artSVG(ARTS[i % ARTS.length])}<p class="art__label">${esc(it.name)}</p>
-          ${f.ref.includes("brangus") ? `<img class="fcard__seal" src="/assets/brand/brangus.png" width="150" height="150" alt="Sello Brangus" loading="lazy">` : ""}
-          <span class="tag tag--star fcard__tag">${esc(f.tag)}</span></div>
+        <div class="fcard__art"><img src="/${esc(f.img)}.webp" width="1000" height="1250" alt="${esc(it.name)} de El Arriero" loading="lazy"><span class="fcard__tag">${esc(f.tag)}</span></div>
         <div class="fcard__body"><h3>${esc(it.name)}</h3><p>${esc(f.desc)}</p>
-          <div class="fcard__foot"><span class="fcard__price"><small>Bs</small>${esc(it.price)}</span><button class="plus plus--cream" data-add="${esc(it.id)}" aria-label="Agregar ${esc(it.name)}">${icon("plus")}</button></div></div>
+          <div class="fcard__foot"><span class="fcard__price"><small>Bs</small>${esc(it.price)}</span><button class="plus" data-add="${esc(it.id)}" aria-label="Agregar ${esc(it.name)}">${icon("plus")}</button></div></div>
       </article>`;
     }).join("");
+  }
+
+  /* ---------------- bodega, galería, reels, vacada ---------------- */
+  function renderBar() {
+    $("#bar-quote").textContent = "“" + D.bar.quote + "”";
+    $("#bar-lede").textContent = D.bar.lede;
+    $("#bar-sour").textContent = D.bar.sour;
+  }
+  function renderGallery() {
+    $("#gallery").innerHTML = D.gallery.map((g) => `<figure class="reveal"><img src="/${esc(g.img)}.webp" width="1000" height="${g.tall ? 1250 : 1000}" alt="${esc(g.alt)}" loading="lazy"><figcaption>${esc(g.alt)}</figcaption></figure>`).join("");
+  }
+  function renderReels() {
+    if (!D.reels.length) { $("#reels").hidden = true; return; }
+    $("#reel-rail").innerHTML = D.reels.map((r) => `<a class="reel" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="Ver en Instagram: ${esc(r.caption)}">
+      <div class="reelcard"><video muted playsinline loop preload="none" poster="/${esc(r.src)}.webp" data-inview><source src="/${esc(r.src)}.mp4" type="video/mp4"></video><span class="reelcard__tag">${icon("ig")}Ver en Instagram</span></div>
+      <p>${esc(r.caption)}</p></a>`).join("");
+  }
+  function renderVacada() {
+    const v = D.vacada; if (!v) { $("#vacada").hidden = true; return; }
+    $("#vacada-body").innerHTML = `<div class="vacada__art reveal"><img src="/${esc(v.img)}.webp" width="648" height="810" alt="Pieza de la colección Vacada III" loading="lazy">
+        <img class="vacada__cow" src="/assets/brand/cow.webp" width="400" height="260" alt="La vaca de colores de El Arriero" loading="lazy"></div>
+      <div class="reveal"><p class="eyebrow">Colección de arte</p><h2 class="display" id="vac-t">${esc(v.title)} <em>cada una con su historia.</em></h2>
+        <div class="vacada__names">${v.names.map((n) => `<span>${esc(n)}</span>`).join("")}</div>
+        <p class="subline" style="margin-top:0">${esc(v.text)}</p>
+        <div class="ctas" style="margin-top:30px"><a class="btn btn--dark" href="#pedir" data-intent="consulta">Pedir el catálogo</a><a class="btn btn--outline" href="${esc(v.url)}" target="_blank" rel="noopener">Ver en Instagram</a></div></div>`;
+  }
+  // videos: se reproducen solo mientras están ≥35 % en pantalla
+  function inviewVideos() {
+    const vids = $$("video[data-inview]");
+    if (reduced || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver((en) => en.forEach((x) => { if (x.isIntersecting) x.target.play().catch(() => {}); else x.target.pause(); }), { threshold: .35 });
+    vids.forEach((v) => io.observe(v));
   }
 
   /* ---------------- cart ---------------- */
@@ -256,7 +270,7 @@
         <div class="cline__name">${esc(l.name)}<small>${money(l.price)} c/u</small></div>
         <div class="qty"><button data-q="${esc(l.id)}" data-d="-1" aria-label="Quitar uno">−</button><span>${l.qty}</span><button data-q="${esc(l.id)}" data-d="1" aria-label="Agregar uno">+</button></div>
         <b>${money(l.line)}</b></div>`).join("")
-      : `<div class="empty"><img src="/assets/brand/cow.webp" width="400" height="260" alt="" loading="lazy"><p><b>Tu pedido está vacío.</b><br>Tocá + en la carta para empezar.</p><a class="btn btn--primary" href="#carta" data-close-cart>Ver la carta</a></div>`;
+      : `<div class="empty"><img src="/assets/ig/mesa-reservada-sm.webp" width="420" height="525" alt="" loading="lazy"><p><b>Tu pedido está vacío.</b><br>Tocá + en la carta para empezar.</p><a class="btn btn--primary" href="#carta" data-close-cart>Ver la carta</a></div>`;
     $("#cartgo").hidden = !lines.length;
     $("#mbarcart").hidden = !n; $("#mbarcarttxt").textContent = n ? n + " · " + money(cartTotal()) : "";
     if (F.step === 2 && F.intent === "pickup") renderFunnel();
@@ -552,20 +566,21 @@
   /* ---------------- story, sister, feed, footer ---------------- */
   function renderStory() {
     const s = D.story;
-    $("#story").innerHTML = `<p class="eyebrow">${esc(s.eyebrow)}</p><h2 class="display" id="hist-t">${esc(s.title).replace("buena parrilla", '<span class="hl">buena parrilla</span>')}</h2>
+    $("#story").innerHTML = `<p class="eyebrow">${esc(s.eyebrow)}</p><h2 class="display" id="hist-t">Más de 35 años <em>de buena parrilla.</em></h2>
       ${s.paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}
+      ${s.quote ? `<blockquote>${esc(s.quote)}</blockquote>` : ""}
       <ol class="timeline">${s.timeline.map((t) => `<li><b>${esc(t.year)}</b>${esc(t.text)}</li>`).join("")}</ol>
-      <div class="awards">${D.awards.filter((a) => a.img).map((a) => `<img src="${esc(a.img)}" width="90" height="92" alt="${esc(a.name)} ${a.year}" loading="lazy">`).join("")}
-        <img src="/assets/brand/brangus.png" width="92" height="92" alt="Asociación Boliviana de Brangus" loading="lazy"></div>`;
+      <div class="awards-logos">${D.awards.filter((a) => a.img && a.img.includes("brand/")).map((a) => `<img src="/${esc(a.img)}" width="70" height="72" alt="${esc(a.name)} ${a.year}" loading="lazy">`).join("")}
+        <img src="/assets/brand/brangus.png" width="72" height="72" alt="Asociación Boliviana de Brangus" loading="lazy"></div>`;
   }
   function renderSister() {
     const s = D.sister; if (!s) { $("#sister").hidden = true; return; }
-    $("#sister").innerHTML = `<div class="wrap"><p><span class="eyebrow" style="margin:0 0 4px">Nuestro nuevo concepto</span><br><b>${esc(s.name)} 🐎</b></p>
+    $("#sister").innerHTML = `<div class="wrap"><p><span class="eyebrow" style="margin:0 0 4px">Nuestro nuevo concepto</span><br><b>${esc(s.name)}</b></p>
       <a class="btn btn--dark" href="${esc(s.url)}" target="_blank" rel="noopener">${icon("ig")}${esc(s.handle)}</a></div>`;
   }
   function renderFeed() {
     if (!D.feed.length) { $("#instagram").hidden = true; return; }
-    $("#feed").innerHTML = D.feed.map((p) => `<a class="ftile reveal" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Ver en Instagram: ${esc(p.alt)}">${icon("ig")}<p>${esc(p.alt)}</p></a>`).join("");
+    $("#feed").innerHTML = D.feed.map((p) => `<a class="ftile reveal" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Ver en Instagram: ${esc(p.alt)}"><img src="/${esc(p.img)}-sm.webp" width="420" height="525" alt="${esc(p.alt)}" loading="lazy">${icon("ig")}<p>${esc(p.alt)}</p></a>`).join("");
   }
   function renderFooter() {
     $("#fg-carta").innerHTML = D.menu.map((c) => `<li><a href="#carta" data-tab="${esc(c.id)}">${esc(c.name)}</a></li>`).join("");
@@ -658,7 +673,7 @@
   }
   function bootChat() {
     if (msgs.length) msgs.slice(-20).forEach((m) => addMsg(m.role === "user" ? "me" : "bot", m.content));
-    else addMsg("bot", "¡Hola! Soy **" + AI + "**, el asistente de El Arriero 🐄 Te ayudo a reservar tu mesa, armar tu pedido o elegir un corte.");
+    else addMsg("bot", "¡Hola! Soy **" + AI + "**, el asistente de El Arriero. Te ayudo a reservar tu mesa, armar tu pedido o elegir un corte.");
     const starters = ["¿Qué me recomendás?", "Quiero reservar", "¿Están abiertos?", "Opciones sin carne"];
     if (history().length) starters.unshift("🥩 Lo de siempre");
     addChips(starters.slice(0, 4));
@@ -809,8 +824,9 @@
 
   /* ---------------- init ---------------- */
   function tick() { setLive(); renderOB(); renderVisit(); buildTicker(); }
-  buildTicker(); setLive(); renderOB(); renderDiscover(); railButtons(); renderResFacts();
-  renderMenu(); renderAddons(); renderFeatured(); renderVisit(); renderStory(); renderSister(); renderFeed(); renderFooter();
+  buildTicker(); setLive(); renderOB(); renderDiscover(); renderResFacts();
+  renderMenu(); renderAddons(); renderFeatured(); renderBar(); renderGallery(); renderReels(); renderVacada();
+  renderVisit(); renderStory(); renderSister(); renderFeed(); renderFooter(); railButtons(); inviewVideos();
   renderCart(); renderFunnel(); reveal(); onScroll();
   setInterval(tick, 60000);
   addEventListener("resize", updateMbar);
