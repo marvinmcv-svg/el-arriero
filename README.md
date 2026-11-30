@@ -109,6 +109,14 @@ npx playwright test --trace off   # 36 pruebas del sitio (escritorio y móvil)
 npx vercel dev      # sitio + /api/arrieria en http://localhost:3000
 ```
 
+## Dominio y vista previa al compartir
+
+El sitio está publicado en **https://el-arriero-chi.vercel.app** (Vercel, rama de producción `claude/keen-mccarthy-cb8yor`).
+`elarrierobo.com` todavía es el sitio WordPress del restaurante. La vista previa de WhatsApp/Facebook (`og:image`) tiene que ser una URL
+absoluta **del mismo dominio que se comparte**: si el sitio se muda, cambiá `https://el-arriero-chi.vercel.app` en el `<head>` de `index.html`
+(canonical, `og:url`, `og:image`, `twitter:image`) y en el JSON-LD. Los links de seguimiento usan el dominio actual (`siteUrl` vacío en `js/config.js`).
+WhatsApp guarda la vista previa en caché: para probar un cambio, compartí el link con algo nuevo al final (p. ej. `/?v=3`).
+
 ## Actualizar contenido
 
 - Carta, precios, horarios, historia, distinciones: `js/data.js` (con la fuente en un comentario).

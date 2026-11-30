@@ -45,6 +45,13 @@ test.describe("home page", () => {
     const missing = urls.filter((u) => !require("fs").existsSync(require("path").join(root, u)));
     expect(missing, "referenced but missing").toEqual([]);
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+    // WhatsApp/Facebook only show the preview when og:image is absolute and on the same site as og:url / canonical
+    const meta = await page.evaluate(() => ({
+      url: document.querySelector('meta[property="og:url"]').content, canonical: document.querySelector('link[rel="canonical"]').href,
+      image: document.querySelector('meta[property="og:image"]').content, tw: document.querySelector('meta[name="twitter:image"]').content }));
+    const origin = new URL(meta.url).origin;
+    expect(origin.startsWith("https://")).toBe(true);
+    for (const u of [meta.canonical, meta.image, meta.tw]) expect(new URL(u).origin, u).toBe(origin);
   });
 
   test("every section is present and readable", async ({ page }) => {
