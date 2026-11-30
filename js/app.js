@@ -25,7 +25,7 @@
   /* ---------------- toast ---------------- */
   let toastT;
   function toast(html) {
-    const t = $("#toast"); t.innerHTML = html; t.classList.add("show");
+    const t = $("#toast"); t.innerHTML = "<span>" + html + "</span>"; t.classList.add("show");
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600);
   }
 
@@ -95,7 +95,10 @@
       const on = j === cur;
       s.classList.toggle("is-active", on);
       if (on) s.removeAttribute("inert"); else s.setAttribute("inert", "");
-      s.querySelectorAll("video").forEach((v) => (on && heroVisible ? v.play().catch(() => {}) : v.pause()));
+      s.querySelectorAll("video").forEach((v) => {
+        if (on && heroVisible && !reduced) { if (v.ended) v.currentTime = 0; v.preload = "auto"; v.play().catch(() => {}); }
+        else { v.pause(); if (!on) v.currentTime = 0; }
+      });
     });
     $$("button", dots).forEach((b, j) => { b.setAttribute("aria-selected", String(j === cur)); b.tabIndex = j === cur ? 0 : -1; });
     const hc = $("#herocount"); if (hc) hc.textContent = String(cur + 1).padStart(2, "0") + " / " + String(slides.length).padStart(2, "0");
@@ -130,6 +133,7 @@
   }
   function renderOB() {
     fillBranchSelect($("#ob-branch"));
+    $("#ob-branch").hidden = BR.length < 2; // con una sola sucursal el select no aporta (y se truncaba)
     if (!svc.pickup) $('[data-ob="pickup"]').hidden = true;
     if (!svc.delivery && $('[data-ob="delivery"]')) $('[data-ob="delivery"]').hidden = true;
     const b = BR[0], st = H.status(b);
@@ -295,7 +299,7 @@
       : `<div class="empty"><img src="/assets/ig/mesa-reservada-sm.webp" width="420" height="525" alt="" loading="lazy"><p><b>Tu pedido está vacío.</b><br>Tocá + en la carta para empezar.</p><a class="btn btn--primary" href="#carta" data-close-cart>Ver la carta</a></div>`;
     $("#cartgo").hidden = !lines.length;
     $("#mbarcart").hidden = !n; $("#mbarcarttxt").textContent = n ? n + " · " + money(cartTotal()) : "";
-    if (F.step === 2 && F.intent === "pickup") renderFunnel();
+    if (F.step === 2 && isOrder()) renderFunnel();
     updatePreview();
   }
   $("#cartbody").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (b) setQty(b.dataset.q, (cart[b.dataset.q] || 0) + +b.dataset.d); });
@@ -316,11 +320,17 @@
   const history = () => store.get("arriero_history", []);
   function saveHistory(entry) { const h = history(); h.unshift(entry); store.set("arriero_history", h.slice(0, 3)); }
 
-  /* ---------------- funnel ---------------- */
+  /* ---------------- funnel (WhatsApp: reservas, para llevar, delivery, consultas) ----------------
+   * El mensaje sale con formato de WhatsApp (*negrita*) y un código de referencia para que el equipo
+   * lo encuentre rápido: EA-XXXXX si el pedido quedó en la base, R-XXXX para reservas, W-XXXX si la base no respondió. */
+  const PAY = D.config.payments || [];
   const F = { step: 1, intent: null, branch: BR[0].id, date: "", time: "", people: 2, occasion: "", topic: "", question: "",
-    name: "", phone: "", when: "asap", note: "", address: "", reference: "", pin: null, clientRef: null, sent: null, error: "" };
-  Object.assign(F, store.get("arriero_funnel", {}, true), { step: 1, sent: null, error: "" });
-  const saveF = () => store.set("arriero_funnel", { name: F.name, phone: F.phone, branch: F.branch, address: F.address, reference: F.reference }, true);
+    name: "", phone: "", when: "asap", note: "", address: "", reference: "", pin: null, pay: "", change: "",
+    clientRef: null, ref: null, sent: null, error: "" };
+  const DRAFT = ["intent", "branch", "date", "time", "people", "occasion", "topic", "question", "name", "phone", "note", "address", "reference", "pay", "change"];
+  Object.assign(F, store.get("arriero_funnel", {}, true), { step: 1, sent: null, error: "", when: "asap" });
+  if (F.date && F.date < H.localNow().ymd) { F.date = ""; F.time = ""; }
+  const saveF = () => { const o = {}; DRAFT.forEach((k) => (o[k] = F[k])); store.set("arriero_funnel", o, true); };
   const isOrder = () => F.intent === "pickup" || F.intent === "delivery";
   const INTENTS = [
     { id: "reserva", ic: "table", t: "Reservar mesa", s: "Elegí día, hora y cuántos son" },
@@ -328,10 +338,16 @@
     { id: "delivery", ic: "bike", t: "Delivery", s: "Te lo llevamos a tu casa" },
     { id: "consulta", ic: "q", t: "Consulta", s: "Eventos, vinos, lo que quieras" },
   ].filter((x) => (x.id !== "pickup" || svc.pickup) && (x.id !== "delivery" || svc.delivery));
+  const STEP_NAMES = ["Qué necesitás", "Detalles", "Tus datos", "Enviar"];
   const OCC = ["Cumpleaños", "Aniversario", "Negocios", "Celebración", "Solo comer rico"];
   const TOPICS = ["Evento o grupo grande", "Carta de vinos", "Horarios", "Otro"];
   const branchById = (id) => BR.find((b) => b.id === id) || BR[0];
   const todayYMD = () => H.localNow().ymd;
+  const hm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  function addDays(ymd, n) {
+    const [y, m, d] = ymd.split("-").map(Number); const dt = new Date(Date.UTC(y, m - 1, d + n, 12));
+    return dt.toISOString().slice(0, 10);
+  }
   function fmtDate(ymd) {
     if (!ymd) return "";
     const [y, m, d] = ymd.split("-").map(Number); const dt = new Date(Date.UTC(y, m - 1, d, 12));
@@ -339,95 +355,185 @@
   }
   function dayOf(ymd) { const [y, m, d] = ymd.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay(); }
   function validPhone(p) { const d = String(p || "").replace(/\D/g, "").replace(/^591/, ""); return /^[67]\d{7}$/.test(d) ? d : null; }
+  function shortRef(prefix) {
+    const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = "";
+    const r = crypto.getRandomValues ? crypto.getRandomValues(new Uint8Array(4)) : [0, 0, 0, 0].map(() => Math.random() * 256);
+    for (const x of r) s += A[x % A.length];
+    return prefix + "-" + s;
+  }
+  /** Reservation slots for a day: every 30 min from opening until an hour before closing; past ones hidden today. */
+  function slotsFor(b, ymd) {
+    const h = H.hoursFor(b, dayOf(ymd)); if (!h) return [];
+    const o = H.toMin(h[0]), c = H.toMin(h[1]), now = ymd === todayYMD() ? H.localNow().min + 30 : -1;
+    const out = [];
+    for (let t = Math.ceil(o / 30) * 30; t <= c - 60; t += 30) if (t > now) out.push(hm(t));
+    return out;
+  }
+  /** Pickup / delivery slots for today: every 15 min from 30 min from now, while open. */
+  function orderSlots(b) {
+    const n = H.localNow(), h = H.hoursFor(b, n.day); if (!h) return [];
+    const start = Math.max(H.toMin(h[0]) + 15, Math.ceil((n.min + 30) / 15) * 15), end = H.toMin(h[1]) - 15, out = [];
+    for (let t = start; t <= end && out.length < 8; t += 15) out.push(hm(t));
+    return out;
+  }
 
   function waText(code, trackUrl) {
     const b = branchById(F.branch), L = [];
+    const row = (ic, k, v) => L.push(`${ic} *${k}:* ${v}`);
     if (F.intent === "reserva") {
-      L.push("¡Hola El Arriero! Quisiera reservar una mesa 🙌");
-      if (F.date) L.push("📅 Fecha: " + fmtDate(F.date));
-      if (F.time) L.push("🕗 Hora: " + F.time);
-      L.push("👥 Personas: " + F.people);
-      if (F.occasion) L.push("🎉 Ocasión: " + F.occasion);
-    } else if (F.intent === "pickup") {
-      L.push("¡Hola El Arriero! Quiero hacer un pedido para llevar 🥩");
+      L.push("¡Hola El Arriero! Quisiera reservar una mesa 🙌", "");
+      L.push("*Reserva" + (code ? " " + code : "") + "*");
+      if (F.date) row("📅", "Fecha", fmtDate(F.date));
+      if (F.time) row("🕗", "Hora", F.time);
+      row("👥", "Personas", F.people);
+      if (F.occasion) row("🎉", "Ocasión", F.occasion);
+      if (BR.length > 1) row("📍", "Sucursal", b.short || b.name);
+    } else if (isOrder()) {
+      const dl = F.intent === "delivery";
+      L.push(dl ? "¡Hola El Arriero! Quiero hacer un pedido para delivery 🛵" : "¡Hola El Arriero! Quiero hacer un pedido para llevar 🥩", "");
+      L.push("*Pedido" + (code ? " " + code : "") + "*");
       cartLines().forEach((l) => L.push(`• ${l.qty}× ${l.name} — ${money(l.line)}`));
-      L.push("💰 Total: " + money(cartTotal()));
-      L.push("🕗 Retiro: " + (F.when === "asap" ? "lo antes posible" : F.when));
-      L.push("📍 " + (b.short || b.name));
-    } else if (F.intent === "delivery") {
-      L.push("¡Hola El Arriero! Quiero hacer un pedido para delivery 🛵");
-      cartLines().forEach((l) => L.push(`• ${l.qty}× ${l.name} — ${money(l.line)}`));
-      L.push("💰 Total: " + money(cartTotal()) + " + envío (me lo cotizan por acá)");
-      L.push("🕗 Entrega: " + (F.when === "asap" ? "lo antes posible" : F.when));
-      if (F.address) L.push("🏠 Dirección: " + F.address);
-      if (F.reference) L.push("📌 Referencia: " + F.reference);
-      if (F.pin) L.push("📍 Ubicación: https://maps.google.com/?q=" + F.pin.lat + "," + F.pin.lng);
+      L.push(dl ? `💰 *Total:* ${money(cartTotal())} + envío (me lo cotizan por acá)` : `💰 *Total:* ${money(cartTotal())}`);
+      row("🕗", dl ? "Entrega" : "Retiro", F.when === "asap" ? "lo antes posible" : "hoy a las " + F.when);
+      if (dl) {
+        if (F.address) row("🏠", "Dirección", F.address);
+        if (F.reference) row("📌", "Referencia", F.reference);
+        if (F.pin) row("📍", "Ubicación", "https://maps.google.com/?q=" + F.pin.lat + "," + F.pin.lng);
+      } else row("📍", "Retiro en", b.short || b.name);
+      if (F.pay) row("💳", "Pago", F.pay + (F.pay === "Efectivo" && F.change ? " (cambio para Bs " + F.change + ")" : ""));
     } else if (F.intent === "consulta") {
       L.push("¡Hola El Arriero! Tengo una consulta" + (F.topic ? " sobre " + F.topic.toLowerCase() : "") + ".");
-      if (F.question) L.push(F.question);
+      if (F.question) L.push("", F.question);
     } else L.push("¡Hola El Arriero! 👋");
-    if (F.name) L.push("👤 " + F.name);
-    if (F.phone) L.push("📱 " + F.phone);
-    if (F.note) L.push("📝 " + F.note);
-    if (code) L.push("", "Pedido " + code);
-    if (trackUrl) L.push("Seguí tu pedido: " + trackUrl);
+    if (F.note) row("📝", "Nota", F.note);
+    if (F.name || F.phone) { L.push(""); L.push("👤 " + [F.name, validPhone(F.phone) ? fmtPhone(validPhone(F.phone)) : F.phone].filter(Boolean).join(" · ")); }
+    if (trackUrl) L.push("", "Seguimiento: " + trackUrl);
+    if (F.intent === "reserva") L.push("", "¿Me confirman, por favor? ¡Gracias!");
     return L.join("\n");
   }
-  function updatePreview() { const p = $("#wa-preview"); if (p) p.textContent = waText(F.sent && F.sent.code, F.sent && F.sent.track); }
+  /** WhatsApp formatting (*negrita*, _cursiva_) → HTML, escaped. */
+  const waHTML = (t) => esc(t).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/(^|\s)_([^_\n]+)_/g, "$1<i>$2</i>");
+  function updatePreview() {
+    const p = $("#wa-preview"); if (!p) return;
+    const empty = F.step === 1 && !F.intent;
+    p.innerHTML = empty ? "¡Hola El Arriero! 👋" : waHTML(waText(F.sent && F.sent.code, F.sent && F.sent.track));
+    const t = $("#wa-time"); if (t) t.textContent = H.localNow().hhmm;
+    const body = p.closest(".phone__body"); if (body) body.scrollTop = body.scrollHeight;
+  }
 
-  function stepsUI() { $$("#steps li").forEach((li) => { const s = +li.dataset.s; li.className = s === F.step ? "on" : s < F.step ? "done" : ""; }); }
+  function stepsUI() {
+    $$("#steps li").forEach((li) => { const s = +li.dataset.s; li.className = s === F.step ? "on" : s < F.step ? "done" : ""; });
+    const st = $("#steps"); st.style.setProperty("--p", ((F.step - 1) / 3) * 100 + "%");
+    st.setAttribute("aria-label", `Paso ${F.step} de 4: ${STEP_NAMES[F.step - 1]}`);
+  }
   function field(id, label, input, hint) { return `<div class="field" data-f="${id}"><label for="f-${id}">${label}</label>${input}${hint ? `<span class="hint">${hint}</span>` : ""}<span class="errmsg" aria-live="polite"></span></div>`; }
+  const chip = (attr, val, label, on, extra) => `<button type="button" class="fchip" ${attr}="${esc(val)}" aria-pressed="${!!on}"${extra || ""}>${label}</button>`;
 
+  function stepReserva() {
+    const b = branchById(F.branch), big = +F.people > D.config.bigGroup, today = todayYMD();
+    const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+    const dayChips = days.map((d, i) => {
+      const closed = !H.hoursFor(b, dayOf(d)) || (i === 0 && !slotsFor(b, d).length);
+      const [, , dd] = d.split("-");
+      const wd = i === 0 ? "Hoy" : i === 1 ? "Mañana" : fmtDate(d).split(" ")[0].slice(0, 3);
+      return `<button type="button" class="dchip" data-date="${d}" aria-pressed="${F.date === d}" ${closed ? "disabled" : ""}><small>${esc(wd)}</small><b>${+dd}</b></button>`;
+    }).join("");
+    const slots = F.date ? slotsFor(b, F.date) : [];
+    const lunch = slots.filter((s) => H.toMin(s) < 16 * 60), dinner = slots.filter((s) => H.toMin(s) >= 16 * 60);
+    const group = (name, arr) => arr.length ? `<div class="slots"><span class="slots__lbl">${name}</span><div class="fchips">${arr.map((s) => chip("data-slot", s, s, F.time === s)).join("")}</div></div>` : "";
+    const hh = F.date && H.hoursFor(b, dayOf(F.date));
+    return `<h3>Tu reserva</h3><p>${hh ? `${esc(fmtDate(F.date))}: atendemos de ${hh[0]} a ${hh[1]}.` : "Elegí el día y te mostramos los horarios libres."}</p>
+      <div class="field" data-f="date"><span class="lbl">Día</span><div class="dchips">${dayChips}</div>
+        <div class="other"><label for="f-date">Otra fecha</label><input id="f-date" type="date" min="${today}" value="${esc(F.date)}"></div>
+        <span class="errmsg" aria-live="polite"></span></div>
+      <div class="field" data-f="time"><span class="lbl">Hora</span>
+        ${F.date ? (slots.length ? group("Almuerzo", lunch) + group("Cena", dinner) : `<p class="fnote">No quedan horarios para ese día. Probá otro.</p>`) : `<p class="fnote">Primero elegí el día.</p>`}
+        <div class="other"><label for="f-time">${slots.length ? "U otra hora" : "Hora"}</label><input id="f-time" type="time" step="900" value="${esc(F.time)}"></div>
+        <span class="errmsg" aria-live="polite"></span></div>
+      <div class="field" data-f="people"><label for="f-people">Personas</label>
+        <div class="stepper"><button type="button" data-ppl="-1" aria-label="Una persona menos">−</button><input id="f-people" type="number" inputmode="numeric" min="1" max="200" value="${esc(F.people)}"><button type="button" data-ppl="1" aria-label="Una persona más">+</button></div>
+        <span class="errmsg" aria-live="polite"></span></div>
+      ${big ? `<p class="fmsg fmsg--ok">Para más de ${D.config.bigGroup} personas te atiende nuestro equipo de reservas: mandanos el mensaje igual y lo coordinamos.</p>` : ""}
+      <div class="field"><span class="lbl">Ocasión (opcional)</span><div class="fchips">${OCC.map((o) => chip("data-occ", o, esc(o), F.occasion === o)).join("")}</div></div>`;
+  }
+  function stepOrder() {
+    const lines = cartLines(), dl = F.intent === "delivery";
+    const last = history().find((h) => h.cart && Object.keys(h.cart).some((id) => CAT[id] && !CAT[id].dineInOnly));
+    const lastLines = last ? Object.entries(last.cart).filter(([id, q]) => CAT[id] && !CAT[id].dineInOnly && q > 0) : [];
+    const repeat = last && !lines.length ? `<button type="button" class="repeat" data-repeat>
+        <span>🥩 <b>Lo de siempre</b><small>${esc(lastLines.map(([id, q]) => q + "× " + CAT[id].name).join(", "))}</small></span>
+        <span class="repeat__go">Repetir ${icon("arrow")}</span></button>` : "";
+    const hasMain = lines.some((l) => l.kind === "main"), hasSide = lines.some((l) => l.kind === "side");
+    const sides = D.addons.flatMap((g) => g.items).slice(0, 4);
+    const upsell = hasMain && !hasSide ? `<div class="upsell"><span class="lbl">¿Le sumás guarnición?</span><div class="fchips">${sides.map((s) => `<button type="button" class="fchip" data-add="${esc(s.id)}">+ ${esc(s.name)} · ${money(unit(CAT[s.id]))}</button>`).join("")}</div></div>` : "";
+    return `<h3>Tu pedido ${dl ? "para delivery" : "para llevar"}</h3><p>Sumá desde la carta o buscá acá abajo. Algunos cortes se sirven solo en el salón.</p>
+      ${repeat}
+      <div class="mini-cart">${lines.length ? `<ul>${lines.map((l) => `<li><span class="mini-cart__n">${esc(l.name)}</span>
+          <span class="qty qty--sm"><button type="button" data-q="${esc(l.id)}" data-d="-1" aria-label="Quitar uno de ${esc(l.name)}">−</button><span>${l.qty}</span><button type="button" data-q="${esc(l.id)}" data-d="1" aria-label="Agregar uno de ${esc(l.name)}">+</button></span>
+          <span>${money(l.line)}</span></li>`).join("")}<li class="tot"><span>Total${dl ? " (sin envío)" : ""}</span><span>${money(cartTotal())}</span></li></ul>`
+        : `<p class="fnote" style="margin:0">Todavía no agregaste nada.</p>`}</div>
+      ${upsell}
+      <div class="picker"><label class="sr-only" for="f-search">Buscar en la carta</label><input id="f-search" type="search" placeholder="Buscar: bife, milanesa, flan…" class="field"><div id="pick-list"></div></div>`;
+  }
+  function stepDatos() {
+    const b = branchById(F.branch), st = H.status(b), dl = F.intent === "delivery";
+    const slots = isOrder() ? orderSlots(b) : [];
+    const custom = F.when !== "asap" && !slots.includes(F.when);
+    return `<h3>Tus datos</h3><p>Usamos tu WhatsApp para confirmarte${isOrder() ? " y para el seguimiento del pedido" : ""}.</p>
+      <div class="row2">${field("name", "Nombre", `<input id="f-name" autocomplete="name" value="${esc(F.name)}" required maxlength="60">`)}
+      ${field("phone", "Tu WhatsApp", `<input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="7xxxxxxx" value="${esc(F.phone)}" required maxlength="16">`, "8 dígitos, empieza con 6 o 7")}</div>
+      ${BR.length > 1 || isOrder() ? field("branch", "Sucursal", `<select id="f-branch">${BR.map((x) => `<option value="${esc(x.id)}" ${x.id === F.branch ? "selected" : ""}>${esc(x.short || x.name)} · ${esc(statusText(x))}</option>`).join("")}</select>`, esc(statusText(b, st))) : ""}
+      ${dl ? `${field("address", "Dirección de entrega", `<input id="f-address" autocomplete="street-address" value="${esc(F.address)}" maxlength="160" placeholder="Barrio, calle, número" required>`)}
+          ${field("reference", "Referencia (opcional)", `<input id="f-reference" value="${esc(F.reference)}" maxlength="160" placeholder="Portón negro, frente al parque…">`)}
+          <div class="field"><button type="button" class="btn btn--sm btn--ghost" id="f-pin">📍 ${F.pin ? "Ubicación compartida ✓" : "Compartir mi ubicación"}</button><span class="hint">El costo de envío te lo cotizamos por WhatsApp.</span></div>` : ""}
+      ${isOrder() ? `<div class="field" data-f="when"><span class="lbl">${dl ? "¿Cuándo lo querés?" : "¿Cuándo pasás?"}</span><div class="fchips">
+          ${chip("data-when", "asap", "Lo antes posible", F.when === "asap", st.open ? "" : " disabled")}
+          ${slots.map((s) => chip("data-when", s, "Hoy " + s, F.when === s)).join("")}
+          ${chip("data-when", "pick", "Otra hora", custom)}</div>
+          ${!st.open && !slots.length ? `<p class="fnote">Hoy ya no tomamos pedidos. Volvemos ${esc(st.opensDay || "")} a las ${esc(st.opensAt || "")}: podés reservar o escribirnos igual.</p>` : ""}
+          ${custom ? `<label class="sr-only" for="f-when">Hora</label><input id="f-when" type="time" step="900" value="${esc(F.when === "pick" ? "" : F.when)}">` : ""}
+          <span class="errmsg" aria-live="polite"></span></div>
+        ${PAY.length ? `<div class="field"><span class="lbl">¿Cómo pagás? (opcional)</span><div class="fchips">${PAY.map((p) => chip("data-pay", p, esc(p), F.pay === p)).join("")}</div>
+          ${F.pay === "Efectivo" ? `<div class="change"><label for="f-change">¿Con cuánto pagás?</label><span>Bs</span><input id="f-change" inputmode="numeric" maxlength="5" placeholder="200" value="${esc(F.change)}"></div>` : ""}
+          <span class="hint">Te confirmamos el medio de pago al responderte.</span></div>` : ""}` : ""}
+      ${field("note", "Nota (opcional)", `<textarea id="f-note" maxlength="300" placeholder="${F.intent === "reserva" ? "Silla para bebé, mesa en el ventanal…" : "Término de la carne, sin sal…"}">${esc(F.note)}</textarea>`)}`;
+  }
+  function stepSent() {
+    const s = F.sent, b = branchById(F.branch), st = H.status(b), res = F.intent === "reserva";
+    const reply = st.open ? "Te respondemos por WhatsApp en unos minutos." : `Ahora estamos cerrados: te respondemos ${st.opensDay === "hoy" ? "hoy" : esc(st.opensDay || "")} desde las ${esc(st.opensAt || "")}.`;
+    return `<div class="success"><span class="success__tick" aria-hidden="true">✓</span>
+      <h3>${res ? "¡Tu reserva está en camino!" : isOrder() ? "¡Tu pedido está en camino!" : "¡Mensaje listo!"}</h3>
+      ${s.code ? `<p class="success__lbl">${res ? "Código de reserva" : "Tu pedido"}</p><p class="success__code">${esc(s.code)}</p>` : ""}
+      <ol class="next">
+        <li><b>Enviá el mensaje en WhatsApp.</b> Si no se abrió solo, tocá el botón verde.</li>
+        <li><b>${res ? "Te confirmamos la mesa." : isOrder() ? "Te confirmamos el pedido y la hora." : "Te respondemos."}</b> ${reply}</li>
+        ${res ? `<li><b>Agendalo</b> para no olvidarte.</li>` : s.track ? `<li><b>Seguí tu pedido</b> en vivo desde el link.</li>` : ""}
+      </ol>
+      <div class="ctas success__ctas"><a class="btn btn--whatsapp btn--lg" href="${esc(s.wa)}" target="_blank" rel="noopener">${icon("wa")}Abrir WhatsApp</a>
+        ${s.track ? `<a class="btn btn--accent" href="${esc(s.track)}">📍 Seguir mi pedido</a>` : ""}
+        ${res && s.ics ? `<a class="btn btn--ghost" href="${esc(s.ics)}" download="reserva-el-arriero.ics">📅 Agregar al calendario</a>` : ""}
+        <button type="button" class="btn btn--ghost" id="f-copy">Copiar mensaje</button></div>
+      <p class="fnote">¿Sin WhatsApp? Llamanos al <a href="tel:+${esc(res ? (b.reservations || RES_WA) : (b.whatsapp || ORDER_WA))}">${fmtPhone(res ? (b.reservations || RES_WA) : (b.whatsapp || ORDER_WA))}</a>.</p>
+      <p><button type="button" class="btn btn--sm btn--ghost" id="f-new">Empezar de nuevo</button></p></div>`;
+  }
   function renderFunnel() {
     stepsUI(); const P = $("#fpanel"); let h = "";
     if (F.step === 1) {
-      h = `<h3>¿Qué necesitás?</h3><p>Elegí una opción y te llevamos directo a WhatsApp.</p><div class="intent-grid">`
-        + INTENTS.map((x) => `<button type="button" class="intent" data-intent-pick="${x.id}" aria-pressed="${F.intent === x.id}">${icon(x.ic)}<b>${x.t}</b><span>${x.s}</span></button>`).join("") + `</div>`;
+      const last = history()[0];
+      h = `<h3>¿Qué necesitás?</h3><p>Elegí una opción y te llevamos directo a WhatsApp, con todo escrito.</p><div class="intent-grid">`
+        + INTENTS.map((x) => `<button type="button" class="intent" data-intent-pick="${x.id}" aria-pressed="${F.intent === x.id}">${icon(x.ic)}<b>${x.t}</b><span>${x.s}</span></button>`).join("") + `</div>`
+        + (last && last.track ? `<p class="fnote" style="margin-top:16px">¿Ya pediste? <a href="${esc((CFG.trackPath || "/seguimiento/") + "?t=" + last.track)}">Seguí tu último pedido${last.code ? " " + esc(last.code) : ""} →</a></p>` : "");
     } else if (F.step === 2) {
-      if (F.intent === "reserva") {
-        const big = +F.people > D.config.bigGroup;
-        h = `<h3>Tu reserva</h3><p>Abrimos todos los días desde las 11:30.</p>
-          <div class="row3">${field("date", "Día", `<input id="f-date" type="date" min="${todayYMD()}" value="${esc(F.date)}" required>`)}
-          ${field("time", "Hora", `<input id="f-time" type="time" step="900" value="${esc(F.time)}" required>`)}
-          ${field("people", "Personas", `<input id="f-people" type="number" min="1" max="200" value="${esc(F.people)}" required>`)}</div>
-          ${big ? `<p class="fmsg fmsg--ok">Para más de ${D.config.bigGroup} personas te atiende nuestro equipo de reservas: igual mandanos el mensaje y lo coordinamos.</p>` : ""}
-          <div class="field"><span class="lbl">Ocasión (opcional)</span><div class="fchips">${OCC.map((o) => `<button type="button" class="fchip" data-occ="${esc(o)}" aria-pressed="${F.occasion === o}">${esc(o)}</button>`).join("")}</div></div>`;
-      } else if (isOrder()) {
-        const lines = cartLines();
-        h = `<h3>Tu pedido ${F.intent === "delivery" ? "para delivery" : "para llevar"}</h3><p>Sumá de la carta o buscá acá abajo. Algunos cortes se sirven solo en el salón.</p>
-          <div class="mini-cart">${lines.length ? `<ul>${lines.map((l) => `<li><span>${l.qty}× ${esc(l.name)}</span><span>${money(l.line)}</span></li>`).join("")}<li class="tot"><span>Total</span><span>${money(cartTotal())}</span></li></ul>
-            <button type="button" class="btn btn--sm btn--ghost" data-open-cart style="margin-top:10px">Editar cantidades</button>` : `<p style="margin:0;opacity:.75">Todavía no agregaste nada.</p>`}</div>
-          <div class="picker"><label class="sr-only" for="f-search">Buscar en la carta</label><input id="f-search" type="search" placeholder="Buscar: bife, milanesa, flan…" class="field"><div id="pick-list"></div></div>`;
-      } else {
-        h = `<h3>Tu consulta</h3><p>Contanos de qué se trata.</p>
-          <div class="field"><span class="lbl">Tema</span><div class="fchips">${TOPICS.map((o) => `<button type="button" class="fchip" data-topic="${esc(o)}" aria-pressed="${F.topic === o}">${esc(o)}</button>`).join("")}</div></div>
+      h = F.intent === "reserva" ? stepReserva() : isOrder() ? stepOrder()
+        : `<h3>Tu consulta</h3><p>Contanos de qué se trata.</p>
+          <div class="field"><span class="lbl">Tema</span><div class="fchips">${TOPICS.map((o) => chip("data-topic", o, esc(o), F.topic === o)).join("")}</div></div>
           ${field("question", "Tu pregunta", `<textarea id="f-question" maxlength="600">${esc(F.question)}</textarea>`)}
           <button type="button" class="btn btn--sm btn--ghost" data-open-chat>O preguntale ya a ArrierIA ✨</button>`;
-      }
-    } else if (F.step === 3) {
-      const b = branchById(F.branch), st = H.status(b);
-      h = `<h3>Tus datos</h3><p>Usamos tu WhatsApp para confirmarte${isOrder() ? " y para el seguimiento del pedido" : ""}.</p>
-        <div class="row2">${field("name", "Nombre", `<input id="f-name" autocomplete="name" value="${esc(F.name)}" required maxlength="60">`)}
-        ${field("phone", "Tu WhatsApp", `<input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="7xxxxxxx" value="${esc(F.phone)}" required maxlength="16">`, "8 dígitos, empieza con 6 o 7")}</div>
-        ${field("branch", "Sucursal", `<select id="f-branch">${BR.map((x) => `<option value="${esc(x.id)}" ${x.id === F.branch ? "selected" : ""}>${esc(x.short || x.name)} · ${esc(statusText(x))}</option>`).join("")}</select>`, esc(statusText(b, st)))}
-        ${F.intent === "delivery" ? `${field("address", "Dirección de entrega", `<input id="f-address" autocomplete="street-address" value="${esc(F.address)}" maxlength="160" placeholder="Barrio, calle, número" required>`)}
-            ${field("reference", "Referencia (opcional)", `<input id="f-reference" value="${esc(F.reference)}" maxlength="160" placeholder="Portón negro, frente al parque…">`)}
-            <div class="field"><button type="button" class="btn btn--sm btn--ghost" id="f-pin">📍 ${F.pin ? "Ubicación compartida ✓" : "Compartir mi ubicación"}</button><span class="hint">El costo de envío te lo cotizamos por WhatsApp.</span></div>` : ""}
-        ${isOrder() ? `<div class="field"><span class="lbl">${F.intent === "delivery" ? "¿Cuándo lo querés?" : "¿Cuándo pasás?"}</span><div class="fchips">
-            <button type="button" class="fchip" data-when="asap" aria-pressed="${F.when === "asap"}">Lo antes posible</button>
-            <button type="button" class="fchip" data-when="pick" aria-pressed="${F.when !== "asap"}">Elegir hora</button></div></div>
-            ${F.when !== "asap" ? field("when", F.intent === "delivery" ? "Hora de entrega (hoy)" : "Hora de retiro (hoy)", `<input id="f-when" type="time" step="900" value="${esc(F.when === "pick" ? "" : F.when)}">`) : ""}` : ""}
-        ${field("note", "Nota (opcional)", `<textarea id="f-note" maxlength="300" placeholder="${F.intent === "reserva" ? "Silla para bebé, mesa en el ventanal…" : "Término de la carne, sin sal…"}">${esc(F.note)}</textarea>`)}`;
-    } else if (F.step === 4) {
-      if (F.sent) {
-        h = `<div class="success"><h3>¡Listo! 🙌</h3>${F.sent.code ? `<p>Tu pedido</p><p class="success__code">${esc(F.sent.code)}</p>` : `<p>Abrimos WhatsApp con tu mensaje. Si no se abrió, tocá el botón.</p>`}
-          <div class="ctas" style="justify-content:center;margin-top:16px"><a class="btn btn--whatsapp" href="${esc(F.sent.wa)}" target="_blank" rel="noopener">${icon("wa")}Abrir WhatsApp</a>
-          ${F.sent.track ? `<a class="btn btn--accent" href="${esc(F.sent.track)}">📍 Seguir mi pedido</a>` : ""}</div>
-          <p style="margin-top:18px"><button type="button" class="btn btn--sm btn--ghost" id="f-new">Empezar de nuevo</button></p></div>`;
-      } else {
-        h = `<h3>Revisá y enviá</h3><p>Así le llega a El Arriero por WhatsApp:</p><div class="review">${esc(waText())}</div>
+    } else if (F.step === 3) h = stepDatos();
+    else if (F.step === 4) {
+      if (F.intent === "reserva" && !F.ref) F.ref = shortRef("R");
+      h = F.sent ? stepSent() : `<h3>Revisá y enviá</h3><p>Así le llega a El Arriero por WhatsApp. Podés volver atrás para cambiar algo.</p><div class="review">${waHTML(waText(F.intent === "reserva" ? F.ref : null))}</div>
           ${F.error ? `<p class="fmsg fmsg--err" role="alert">${esc(F.error)}</p>` : ""}`;
-      }
     }
     if (!(F.step === 4 && F.sent)) {
       h += `<div class="fnav">${F.step > 1 ? `<button type="button" class="btn btn--ghost" id="f-back">${icon("back")}Atrás</button>` : "<span></span>"}
@@ -451,10 +557,11 @@
     if (F.step === 2 && F.intent === "consulta") F.question = v("question") || "";
     if (F.step === 3) {
       F.name = v("name") || ""; F.phone = v("phone") || ""; F.branch = v("branch") || F.branch; F.note = v("note") || "";
-      if (isOrder() && F.when !== "asap") F.when = v("when") || "pick";
+      if (isOrder() && $("#f-when")) F.when = v("when") || "pick";
       if (F.intent === "delivery") { F.address = v("address") || ""; F.reference = v("reference") || ""; }
-      saveF();
+      if ($("#f-change")) F.change = (v("change") || "").replace(/\D/g, "");
     }
+    saveF();
   }
   function validStep() {
     if (F.step === 2 && F.intent === "reserva") {
@@ -468,6 +575,7 @@
         else if (F.date === todayYMD() && H.toMin(F.time) <= H.localNow().min) ok = setErr("time", "Esa hora ya pasó.") && ok;
         else setErr("time");
       }
+      if (!ok) { const e = $("#fpanel .field.err"); if (e) e.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" }); }
       return ok;
     }
     if (F.step === 2 && isOrder()) { if (!cartLines().length) { toast("Agregá al menos un plato 🙂"); return false; } return true; }
@@ -479,34 +587,54 @@
       if (F.intent === "delivery") ok = setErr("address", F.address.length < 5 && !F.pin ? "Escribí tu dirección o compartí tu ubicación." : "") && ok;
       if (isOrder()) {
         const b = branchById(F.branch), st = H.status(b);
-        if (F.when === "asap" && !st.open) { toast("Ahora estamos cerrados: elegí una hora de retiro."); ok = false; }
-        if (F.when !== "asap") {
+        if (F.when === "asap" && !st.open) ok = setErr("when", "Ahora estamos cerrados: elegí una hora.") && ok;
+        else if (F.when !== "asap") {
           if (!/^\d\d:\d\d$/.test(F.when)) ok = setErr("when", "Elegí la hora.") && ok;
           else if (!H.openAt(b, F.when)) ok = setErr("when", "A esa hora estamos cerrados.") && ok;
           else if (H.toMin(F.when) <= H.localNow().min) ok = setErr("when", "Esa hora ya pasó.") && ok;
           else setErr("when");
-        }
+        } else setErr("when");
       }
+      if (!ok) { const e = $("#fpanel .field.err"); if (e) e.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" }); }
       return ok;
     }
     return true;
   }
-  function goStep(n) { F.step = n; F.error = ""; renderFunnel(); }
+  function goStep(n) {
+    F.step = n; F.error = ""; renderFunnel();
+    const top = $("#steps").getBoundingClientRect().top;
+    if (top < 60 || top > innerHeight * .6) $("#steps").scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+  }
   function startFunnel(intent, opts) {
-    if (intent && INTENTS.some((x) => x.id === intent)) { F.intent = intent; F.step = 2; F.sent = null; } else F.step = 1;
+    if (intent && INTENTS.some((x) => x.id === intent)) { if (F.intent !== intent) F.ref = null; F.intent = intent; F.step = 2; F.sent = null; } else F.step = 1;
     if (opts && opts.branch && BR.some((b) => b.id === opts.branch)) F.branch = opts.branch;
-    renderFunnel();
+    saveF(); renderFunnel();
     $("#pedir").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
   }
   $("#fpanel").addEventListener("click", (e) => {
     const t = e.target;
-    const pick = t.closest("[data-intent-pick]"); if (pick) { F.intent = pick.dataset.intentPick; F.sent = null; goStep(2); return; }
-    const occ = t.closest("[data-occ]"); if (occ) { readStep(); F.occasion = F.occasion === occ.dataset.occ ? "" : occ.dataset.occ; renderFunnel(); return; }
-    const top = t.closest("[data-topic]"); if (top) { readStep(); F.topic = top.dataset.topic; renderFunnel(); return; }
-    const wh = t.closest("[data-when]"); if (wh) { readStep(); F.when = wh.dataset.when === "asap" ? "asap" : (F.when !== "asap" ? F.when : "pick"); renderFunnel(); return; }
+    const pick = t.closest("[data-intent-pick]"); if (pick) { if (F.intent !== pick.dataset.intentPick) F.ref = null; F.intent = pick.dataset.intentPick; F.sent = null; saveF(); goStep(2); return; }
+    const dt = t.closest("[data-date]"); if (dt) { readStep(); F.date = dt.dataset.date; if (F.time && !slotsFor(branchById(F.branch), F.date).includes(F.time)) F.time = ""; saveF(); renderFunnel(); return; }
+    const sl = t.closest("[data-slot]"); if (sl) { readStep(); F.time = sl.dataset.slot; saveF(); renderFunnel(); return; }
+    const pp = t.closest("[data-ppl]"); if (pp) { readStep(); F.people = Math.max(1, Math.min(200, F.people + +pp.dataset.ppl)); saveF(); renderFunnel(); return; }
+    const occ = t.closest("[data-occ]"); if (occ) { readStep(); F.occasion = F.occasion === occ.dataset.occ ? "" : occ.dataset.occ; saveF(); renderFunnel(); return; }
+    const top = t.closest("[data-topic]"); if (top) { readStep(); F.topic = top.dataset.topic; saveF(); renderFunnel(); return; }
+    const pay = t.closest("[data-pay]"); if (pay) { readStep(); F.pay = F.pay === pay.dataset.pay ? "" : pay.dataset.pay; saveF(); renderFunnel(); return; }
+    const wh = t.closest("[data-when]"); if (wh) { readStep(); F.when = wh.dataset.when; renderFunnel(); if (F.when === "pick") { const w = $("#f-when"); if (w) w.focus(); } return; }
+    const q = t.closest("[data-q]"); if (q) { setQty(q.dataset.q, (cart[q.dataset.q] || 0) + +q.dataset.d); return; }
+    if (t.closest("[data-repeat]")) {
+      const last = history().find((h) => h.cart && Object.keys(h.cart).some((id) => CAT[id] && !CAT[id].dineInOnly));
+      if (last) { for (const [id, n] of Object.entries(last.cart)) if (CAT[id] && !CAT[id].dineInOnly && n > 0) cart[id] = Math.min(50, n); saveCart(); toast("Listo: <b>lo de siempre</b> está en tu pedido."); }
+      return;
+    }
     if (t.closest("#f-back")) { readStep(); goStep(F.step - 1); return; }
     if (t.closest("#f-next")) { readStep(); if (validStep()) goStep(F.step + 1); return; }
     if (t.closest("#f-send")) { sendFunnel(); return; }
+    if (t.closest("#f-copy")) {
+      const txt = F.sent && F.sent.text;
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast("Mensaje copiado ✓"), () => toast("No pudimos copiar. Abrí WhatsApp con el botón verde."));
+      return;
+    }
     if (t.closest("#f-pin")) {
       readStep();
       if (!navigator.geolocation) { toast("Tu navegador no permite compartir ubicación."); return; }
@@ -514,12 +642,33 @@
         () => toast("No pudimos obtener tu ubicación. Escribí la dirección."), { timeout: 10000 });
       return;
     }
-    if (t.closest("#f-new")) { F.sent = null; F.clientRef = null; F.intent = null; goStep(1); }
+    if (t.closest("#f-new")) { F.sent = null; F.clientRef = null; F.ref = null; F.intent = null; F.date = ""; F.time = ""; F.occasion = ""; F.note = ""; F.question = ""; saveF(); goStep(1); }
   });
   $("#fpanel").addEventListener("input", (e) => {
     if (e.target.id === "f-search") return renderPicker(e.target.value);
     readStep(); updatePreview();
   });
+  $("#fpanel").addEventListener("change", (e) => {
+    // la fecha/hora "otra" cambia los horarios que mostramos
+    if (e.target.id === "f-date" || e.target.id === "f-branch") { readStep(); if (e.target.id === "f-date" || F.step === 2) renderFunnel(); }
+  });
+
+  /** .ics for "Agregar al calendario". Santa Cruz is UTC−4 all year (no DST). */
+  function reservationICS(code) {
+    if (!F.date || !F.time) return null;
+    const b = branchById(F.branch);
+    const [y, mo, d] = F.date.split("-").map(Number), [h, mi] = F.time.split(":").map(Number);
+    const st = new Date(Date.UTC(y, mo - 1, d, h + 4, mi)), en = new Date(st.getTime() + 2 * 3600e3);
+    const f = (x) => x.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const escI = (s) => String(s).replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//El Arriero//Reservas//ES", "BEGIN:VEVENT",
+      "UID:" + code + "@elarrierobo.com", "DTSTAMP:" + f(new Date()), "DTSTART:" + f(st), "DTEND:" + f(en),
+      "SUMMARY:" + escI("Reserva en El Arriero · " + F.people + (+F.people === 1 ? " persona" : " personas")),
+      "LOCATION:" + escI(b.address || "El Arriero, Santa Cruz de la Sierra"),
+      "DESCRIPTION:" + escI("Código " + code + ". Pendiente de confirmación por WhatsApp " + fmtPhone(b.reservations || RES_WA) + "."),
+      "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    return "data:text/calendar;charset=utf-8," + encodeURIComponent(ics);
+  }
 
   async function placeOrderRPC() {
     if (!CFG.supabaseUrl || !CFG.supabaseKey) return { offline: true };
@@ -529,7 +678,8 @@
     const payload = { client_ref: F.clientRef, channel: "web", store: F.branch, service: dl ? "delivery" : "pickup",
       customer_name: F.name, customer_phone: validPhone(F.phone), address: dl ? F.address || null : null, reference: dl ? F.reference || null : null,
       lat: dl && F.pin ? F.pin.lat : null, lng: dl && F.pin ? F.pin.lng : null,
-      scheduled_for: F.when === "asap" ? null : F.when, notes: F.note || null, items: lines.map((l) => ({ id: l.id, qty: l.qty })) };
+      scheduled_for: F.when === "asap" ? null : F.when,
+      notes: [F.note, F.pay && "Pago: " + F.pay + (F.pay === "Efectivo" && F.change ? " (cambio para Bs " + F.change + ")" : "")].filter(Boolean).join(" · ") || null, items: lines.map((l) => ({ id: l.id, qty: l.qty })) };
     try {
       const r = await fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/place_order", {
         method: "POST", signal: ctrl.signal,
@@ -575,10 +725,15 @@
       if (r.ok) {
         code = r.code; track = (CFG.siteUrl || location.origin).replace(/\/$/, "") + (CFG.trackPath || "/seguimiento/") + "?t=" + r.tracking_token;
         saveHistory({ at: Date.now(), branch: F.branch, service: F.intent, cart: { ...cart }, code, track: r.tracking_token });
-      } else saveHistory({ at: Date.now(), branch: F.branch, service: F.intent, cart: { ...cart } });
-    }
-    const wa = waLink(isOrder() ? (b.whatsapp || ORDER_WA) : (b.reservations || RES_WA), waText(code, track));
-    F.sent = { code, track, wa };
+      } else {
+        // la base no respondió (o no está configurada): igual sale por WhatsApp, con una referencia corta
+        code = shortRef("W");
+        saveHistory({ at: Date.now(), branch: F.branch, service: F.intent, cart: { ...cart }, code });
+      }
+    } else if (F.intent === "reserva") code = F.ref || (F.ref = shortRef("R"));
+    const text = waText(code, track);
+    const wa = waLink(isOrder() ? (b.whatsapp || ORDER_WA) : (b.reservations || RES_WA), text);
+    F.sent = { code, track, wa, text, ics: F.intent === "reserva" ? reservationICS(code) : null };
     if (win) win.location.href = wa; else location.href = wa;
     if (isOrder()) { cart = {}; saveCart(); F.clientRef = null; F.pin = null; }
     sending = false; renderFunnel();

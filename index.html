@@ -45,7 +45,11 @@
   "image": ["https://elarrierobo.com/assets/brand/el-arriero-logo-share.jpg", "https://elarrierobo.com/assets/hero/asado.webp"],
   "acceptsReservations": true,
   "award": ["SUMMUM Bolivia 2026: 1er lugar Mejor Restaurante de Carnes y Parrillas", "SUMMUM Bolivia 2026: 1er lugar Mejor Servicio", "SUMMUM Bolivia 2026: 2do Mejor Restaurante de Bolivia"],
-  "address": { "@type": "PostalAddress", "addressLocality": "Santa Cruz de la Sierra", "addressCountry": "BO" },
+  "address": { "@type": "PostalAddress", "streetAddress": "Av. San Martín esquina 4 Este, Equipetrol", "addressLocality": "Santa Cruz de la Sierra", "addressRegion": "Santa Cruz", "addressCountry": "BO" },
+  "geo": { "@type": "GeoCoordinates", "latitude": -17.7677821, "longitude": -63.193576 },
+  "hasMap": "https://g.page/ElArrieroBolivia?share",
+  "hasMenu": "https://elarrierobo.com/#carta",
+  "potentialAction": { "@type": "ReserveAction", "target": { "@type": "EntryPoint", "urlTemplate": "https://wa.me/59178159300" }, "result": { "@type": "FoodEstablishmentReservation", "name": "Reserva en El Arriero" } },
   "openingHoursSpecification": [
     { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday"], "opens": "11:30", "closes": "23:00" },
     { "@type": "OpeningHoursSpecification", "dayOfWeek": "Saturday", "opens": "11:30", "closes": "22:00" },
@@ -137,7 +141,7 @@
   <a href="#bodega">Bodega</a>
   <a href="#premios">Premios</a>
   <a href="#reservas">Reservas</a>
-  <a href="#pedir">Pedir delivery</a>
+  <a href="#pedir" data-intent="pickup">Pedir para llevar o delivery</a>
   <a href="#visitanos">Visitanos</a>
   <a href="#historia">Historia</a>
   <button data-open-chat>ArrierIA ✦</button>
@@ -176,7 +180,7 @@
     </div>
   </article>
   <article class="slide" aria-roledescription="slide" aria-label="4 de 5: Bodega y barra" inert>
-    <div class="slide__img"><picture><source media="(max-width: 860px)" srcset="/assets/hero/p-bar-m.webp"><img src="/assets/hero/p-bar.webp" width="1200" height="1500" alt="Bloody Mary en la barra de El Arriero"></picture></div>
+    <div class="slide__img slide__img--video"><img src="/assets/video/vino.webp" width="540" height="960" alt="Una copa de vino tinto servida en El Arriero"><video src="/assets/video/vino.mp4" poster="/assets/video/vino.webp" muted playsinline preload="none" aria-hidden="true"></video></div>
     <div class="slide__copy">
       <p class="kicker">Bodega & barra</p>
       <h2 class="slide__title">Una buena carne pide un buen vino.</h2>
@@ -346,20 +350,21 @@
       <div>
         <p class="eyebrow">Por WhatsApp</p>
         <h2 class="display" id="pedir-t">Tu mesa <em>en 4 pasos</em></h2>
-        <p class="subline">Reservá, armá tu pedido para llevar o preguntanos lo que quieras. Te respondemos por WhatsApp.</p>
+        <p class="subline">Reservá, armá tu pedido para llevar o delivery, o preguntanos lo que quieras. Te dejamos el mensaje escrito y te respondemos por WhatsApp.</p>
       </div>
     </div>
     <div class="funnel">
       <div>
-        <ol class="steps" id="steps" aria-label="Pasos">
+        <ol class="steps" id="steps" aria-label="Paso 1 de 4">
           <li data-s="1"><b>1</b>Qué necesitás</li><li data-s="2"><b>2</b>Detalles</li><li data-s="3"><b>3</b>Tus datos</li><li data-s="4"><b>4</b>Enviar</li>
         </ol>
         <div class="fpanel" id="fpanel" aria-live="polite"></div>
       </div>
       <div class="phone" aria-hidden="true">
         <div class="phone__screen">
-          <div class="phone__bar"><img src="/assets/brand/icon-192.png" width="34" height="34" alt=""><div><b>El Arriero</b>en línea</div></div>
-          <div class="phone__body"><div class="bubble-in">¡Hola! 👋 Bienvenido a El Arriero.</div><div class="bubble-out" id="wa-preview"></div></div>
+          <div class="phone__bar"><img src="/assets/brand/icon-192.png" width="34" height="34" alt=""><div><b>El Arriero</b>Cuenta de empresa</div></div>
+          <div class="phone__body"><div class="phone__day">Hoy</div><div class="bubble-in">¡Hola! 👋 Bienvenido a El Arriero. ¿En qué te ayudamos?</div><div class="bubble-out"><span id="wa-preview"></span><span class="bubble-meta"><span id="wa-time"></span> ✓✓</span></div></div>
+          <div class="phone__input"><span>Mensaje</span><span class="phone__send"><svg><use href="#i-send"/></svg></span></div>
         </div>
       </div>
     </div>
