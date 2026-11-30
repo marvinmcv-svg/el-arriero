@@ -32,6 +32,21 @@ test.describe("home page", () => {
     expect(errors).toEqual([]);
   });
 
+  test("browser icons, app icons and the link-preview image all exist", async ({ page }) => {
+    await page.goto("/");
+    const head = await page.evaluate(() => [
+      ...[...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')].map((l) => l.getAttribute("href")),
+      ...[...document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]')].map((m) => new URL(m.content).pathname),
+    ]);
+    const manifest = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../../site.webmanifest"), "utf8"));
+    const urls = [...new Set([...head, ...manifest.icons.map((i) => i.src)])];
+    expect(urls.length).toBeGreaterThanOrEqual(8);
+    const root = require("path").join(__dirname, "../..");
+    const missing = urls.filter((u) => !require("fs").existsSync(require("path").join(root, u)));
+    expect(missing, "referenced but missing").toEqual([]);
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+  });
+
   test("every section is present and readable", async ({ page }) => {
     await page.goto("/");
     for (const id of ["#carta", "#bodega", "#pedir", "#visitanos", "#historia", "#premios"]) await expect(page.locator(id)).toHaveCount(1);
