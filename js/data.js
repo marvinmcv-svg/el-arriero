@@ -41,6 +41,9 @@
       // [PED] "Haz clic para realizar tu pedido a través de WhatsApp para despacho o retiro." → delivery y para llevar.
       // El costo de envío no es público: se cotiza por WhatsApp.
       services: { reserva: true, pickup: true, delivery: true },
+      // Medios de pago que el cliente puede indicar como preferencia (se confirma por WhatsApp).
+      // Falta confirmar con el dueño (README → "Falta confirmar"): si alguno no aplica, sacalo; [] oculta la pregunta.
+      payments: ["Efectivo", "QR", "Tarjeta"],
     },
 
     base: "cortes seleccionados y madurados, a la parrilla", // [HIST] "rigurosa selección de cada corte siguiendo un proceso de maduración"

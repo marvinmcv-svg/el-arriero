@@ -32,6 +32,28 @@ test.describe("home page", () => {
     expect(errors).toEqual([]);
   });
 
+  test("browser icons, app icons and the link-preview image all exist", async ({ page }) => {
+    await page.goto("/");
+    const head = await page.evaluate(() => [
+      ...[...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')].map((l) => l.getAttribute("href")),
+      ...[...document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]')].map((m) => new URL(m.content).pathname),
+    ]);
+    const manifest = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../../site.webmanifest"), "utf8"));
+    const urls = [...new Set([...head, ...manifest.icons.map((i) => i.src)])];
+    expect(urls.length).toBeGreaterThanOrEqual(8);
+    const root = require("path").join(__dirname, "../..");
+    const missing = urls.filter((u) => !require("fs").existsSync(require("path").join(root, u)));
+    expect(missing, "referenced but missing").toEqual([]);
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+    // WhatsApp/Facebook only show the preview when og:image is absolute and on the same site as og:url / canonical
+    const meta = await page.evaluate(() => ({
+      url: document.querySelector('meta[property="og:url"]').content, canonical: document.querySelector('link[rel="canonical"]').href,
+      image: document.querySelector('meta[property="og:image"]').content, tw: document.querySelector('meta[name="twitter:image"]').content }));
+    const origin = new URL(meta.url).origin;
+    expect(origin.startsWith("https://")).toBe(true);
+    for (const u of [meta.canonical, meta.image, meta.tw]) expect(new URL(u).origin, u).toBe(origin);
+  });
+
   test("every section is present and readable", async ({ page }) => {
     await page.goto("/");
     for (const id of ["#carta", "#bodega", "#pedir", "#visitanos", "#historia", "#premios"]) await expect(page.locator(id)).toHaveCount(1);
@@ -47,6 +69,10 @@ test.describe("home page", () => {
     await expect(page.locator(".slide").nth(2)).toHaveClass(/is-active/);
     await expect(page.locator("#herocount")).toHaveText("03 / 05");
     await expect(page.locator(".slide.is-active .slide__title")).toHaveText("Asado de tira.");
+    await page.locator("#dots button").nth(3).click();
+    await expect(page.locator(".slide.is-active .slide__title")).toContainText("vino");
+    await expect(page.locator(".slide.is-active video")).toHaveAttribute("src", /vino\.mp4$/);
+    await page.locator("#dots button").nth(2).click();
     await expect(page.locator(".slide.is-active img")).toBeVisible();
     await shot(page, ti, "02-hero-slide3");
     for (let i = 0; i < 5; i++) {
@@ -142,6 +168,53 @@ test.describe("WhatsApp funnel", () => {
     expect(text).toContain("reservar una mesa");
     expect(text).toContain("21:00");
     expect(text).toContain("Aniversario");
+  });
+
+  test("reservation by tapping: day and time chips, party stepper, code and calendar", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("#orderbox [type=submit]").click();
+    // the fixture clock is Wednesday 2 Dec 20:00: today's chips start after 20:30, tomorrow is selectable
+    await page.locator('[data-date="2026-12-03"]').click();
+    await expect(page.locator("[data-slot]").first()).toHaveText("11:30");
+    await page.locator('[data-slot="21:00"]').click();
+    await page.locator('[data-ppl="1"]').click();
+    await expect(page.locator("#f-people")).toHaveValue("3");
+    await page.locator("#f-next").click();
+    await page.fill("#f-name", "Lu");
+    await page.fill("#f-phone", "71234567");
+    await page.locator("#f-next").click();
+    const code = (await page.locator(".review").innerText()).match(/R-[A-Z0-9]{4}/)[0];
+    await page.locator("#f-send").click();
+    await expect(page.locator(".success__code")).toHaveText(code);
+    await expect(page.locator('a[download$=".ics"]')).toHaveCount(1);
+    const text = decodeURIComponent((await waLinks(page))[0].split("text=")[1]);
+    expect(text).toContain(code);
+    expect(text).toContain("*Hora:* 21:00");
+    expect(text).toContain("*Personas:* 3");
+  });
+
+  test("order step offers 'lo de siempre' and a side dish; payment preference reaches the message", async ({ page }) => {
+    // runs after the fixture's storage reset
+    await page.addInitScript(() => localStorage.setItem("arriero_history", JSON.stringify([{ at: Date.now(), service: "pickup", cart: { "empanada-criolla": 3 } }])));
+    await page.goto("/");
+    await page.locator('#orderbox [data-ob="pickup"]').click();
+    await page.locator("#orderbox [type=submit]").click();
+    await page.locator("[data-repeat]").click();
+    await expect(page.locator(".mini-cart")).toContainText("Empanada criolla");
+    await expect(page.locator(".upsell")).toBeVisible();
+    await page.locator(".upsell [data-add]").first().click();
+    await expect(page.locator(".upsell")).toHaveCount(0);
+    await page.locator("#f-next").click();
+    await page.fill("#f-name", "Ana");
+    await page.fill("#f-phone", "77777777");
+    await page.locator('[data-pay="Efectivo"]').click();
+    await page.fill("#f-change", "200");
+    await page.locator("#f-next").click();
+    await page.locator("#f-send").click();
+    const text = decodeURIComponent((await waLinks(page))[0].split("text=")[1]);
+    expect(text).toContain("3× Empanada criolla");
+    expect(text).toContain("Efectivo (cambio para Bs 200)");
+    expect(text).toMatch(/Pedido W-[A-Z0-9]{4}/); // no backend configured: short reference instead of EA-code
   });
 
   test("reservation outside opening hours is rejected", async ({ page }) => {

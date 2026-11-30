@@ -82,7 +82,20 @@ y copiá el cambio a `js/data.js`). Lo mismo para los horarios (`/admin → Sucu
 
 ## Embudo de WhatsApp
 
-1. Qué necesitás: reservar mesa / para llevar / consulta. 2. Detalles. 3. Tus datos (WhatsApp validado). 4. Revisar y enviar.
+1. Qué necesitás: reservar mesa / para llevar / delivery / consulta. 2. Detalles. 3. Tus datos (WhatsApp validado). 4. Revisar y enviar.
+
+- **Reservas a toques**: los próximos 7 días como botones (días cerrados desactivados), horarios libres de ese día cada 30 min
+  agrupados en almuerzo y cena (hasta una hora antes del cierre; hoy, solo desde dentro de 30 min), personas con − / +.
+  Sigue habiendo campos de fecha y hora para elegir otra.
+- **Código en cada mensaje**: `R-XXXX` para reservas, `EA-XXXXX` para pedidos registrados en la base y `W-XXXX` si la base no respondió.
+  El equipo lo busca en el chat; el cliente lo ve en la pantalla de confirmación.
+- **Mensaje con formato de WhatsApp** (`*negrita*` en cada dato) para leerlo de un vistazo. La vista previa del teléfono muestra el mensaje real.
+- **Pedidos**: “Lo de siempre” repite el último pedido del dispositivo; si hay un plato sin guarnición sugiere una; cantidades editables en el paso;
+  hora de retiro/entrega en botones cada 15 min (“lo antes posible” solo con la sucursal abierta); medio de pago preferido y “¿con cuánto pagás?”
+  (van al mensaje y a las notas del pedido). Los medios se configuran en `config.payments` de `js/data.js` (`[]` oculta la pregunta).
+- **Confirmación**: qué sigue (y si está cerrado, cuándo respondemos), botón de WhatsApp por si no se abrió, “Agregar al calendario” (.ics)
+  para reservas, seguimiento para pedidos, copiar el mensaje y el teléfono por si no tiene WhatsApp.
+- El borrador (datos, fecha, hora, personas…) se guarda en la sesión: si recarga la página no pierde lo que cargó.
 Para llevar: primero se registra el pedido con `place_order` (idempotente), y el mensaje de WhatsApp sale con el código y el link de seguimiento.
 **Si la base no responde, WhatsApp se abre igual**: el restaurante nunca pierde un pedido. Los mensajes van al número de la sucursal elegida
 (`branches[].whatsapp`); hoy hay una sola sucursal publicada.
@@ -92,8 +105,17 @@ Para llevar: primero se registra el pedido con `place_order` (idempotente), y el
 ```bash
 npm install
 npm test            # 27 pruebas de las herramientas de ArrierIA
+npx playwright test --trace off   # 36 pruebas del sitio (escritorio y móvil)
 npx vercel dev      # sitio + /api/arrieria en http://localhost:3000
 ```
+
+## Dominio y vista previa al compartir
+
+El sitio está publicado en **https://el-arriero-chi.vercel.app** (Vercel, rama de producción `claude/keen-mccarthy-cb8yor`).
+`elarrierobo.com` todavía es el sitio WordPress del restaurante. La vista previa de WhatsApp/Facebook (`og:image`) tiene que ser una URL
+absoluta **del mismo dominio que se comparte**: si el sitio se muda, cambiá `https://el-arriero-chi.vercel.app` en el `<head>` de `index.html`
+(canonical, `og:url`, `og:image`, `twitter:image`) y en el JSON-LD. Los links de seguimiento usan el dominio actual (`siteUrl` vacío en `js/config.js`).
+WhatsApp guarda la vista previa en caché: para probar un cambio, compartí el link con algo nuevo al final (p. ej. `/?v=3`).
 
 ## Actualizar contenido
 
@@ -109,7 +131,7 @@ Estos datos no son públicos, así que **no están en el sitio ni en el asistent
 - **Dirección exacta** de la sucursal (y Plus Code): `branches[0].address` / `plus` en `js/data.js` y `/admin → Sucursal`.
 - **¿Hay pedidos para llevar por WhatsApp?** Está activado como pre-pedido (`config.services.pickup`). Si no, ponelo en `false`.
 - **Delivery**: apagado. Si lo tienen: `services.delivery = true`, costo de envío y zonas.
-- **Medios de pago** aceptados (el sistema trae efectivo, QR, tarjeta, otro).
+- **Medios de pago** aceptados (el sistema trae efectivo, QR, tarjeta, otro). El embudo hoy ofrece efectivo, QR y tarjeta como preferencia: ajustá `config.payments`.
 - **Carta de bebidas y vinos con precios** (la carta web no los publica).
 - **Alérgenos** de cada plato. ArrierIA siempre pide consultar a la sucursal.
 - **Datos de factura** (NIT / razón social) si los quieren pedir en línea.

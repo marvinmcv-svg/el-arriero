@@ -10,7 +10,7 @@
   return {
     supabaseUrl: "",          // p. ej. https://<ref>.supabase.co
     supabaseKey: "",          // sb_publishable_…
-    siteUrl: "https://elarrierobo.com",
+    siteUrl: "",              // vacío = el dominio donde se sirve el sitio (links de seguimiento en WhatsApp)
     trackPath: "/seguimiento/",
     codePrefix: "EA",
   };
