@@ -39,25 +39,10 @@
   }
   const openCount = () => BR.filter((b) => H.status(b).open).length;
 
-  /* ---------------- ticker ---------------- */
-  function buildTicker() {
-    const b = BR[0], st = H.status(b);
-    const tira = CAT["asado-tira"];
-    const items = [
-      `SUMMUM 2026 · <b>Nº1 en Carnes y Parrillas</b> de Bolivia`,
-      st.open ? `Hoy abiertos hasta las <b>${esc(st.until)}</b>` : `${esc(statusText(b, st))}`,
-      `Todos los días: <b>${esc(tira.name)}</b> · ${money(tira.price)}`,
-      `1er lugar <b>Mejor Servicio</b> · SUMMUM 2026`,
-      `Reservas <b>${fmtPhone(RES_WA)}</b> · Delivery y para llevar <b>${fmtPhone(ORDER_WA)}</b>`,
-      `Parrilla desde <b>1989</b>`,
-    ].map((t) => `<span class="ticker__item">${icon("flame")}<span>${t}</span></span>`).join("");
-    $("#ticker").innerHTML = items + items.replace(/<span class="ticker__item">/g, '<span class="ticker__item" aria-hidden="true">');
-  }
-
   /* ---------------- header ---------------- */
   const hdr = $("#hdr");
   function onScroll() {
-    const tick = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--tick"), 10) || 48;
+    const tick = 48; // el header se vuelve sólido apenas empieza el scroll
     hdr.classList.toggle("solid", scrollY > tick);
     document.body.classList.toggle("scrolled", scrollY > tick);
     updateMbar();
@@ -122,8 +107,6 @@
   });
   new IntersectionObserver((en) => { heroVisible = en[0].isIntersecting; go(cur); }, { threshold: .2 }).observe(hero);
   go(0); restart();
-  try { if (sessionStorage.getItem("qrHidden")) $("#qrcard").hidden = true; } catch (_) {}
-  $("#qrclose").addEventListener("click", () => { $("#qrcard").hidden = true; try { sessionStorage.setItem("qrHidden", "1"); } catch (_) {} });
 
   /* ---------------- order box ---------------- */
   let obIntent = "reserva";
@@ -1025,8 +1008,8 @@
   }
 
   /* ---------------- init ---------------- */
-  function tick() { setLive(); renderOB(); renderVisit(); buildTicker(); }
-  buildTicker(); setLive(); renderOB(); renderDiscover(); renderResFacts();
+  function tick() { setLive(); renderOB(); renderVisit(); }
+  setLive(); renderOB(); renderDiscover(); renderResFacts();
   renderMenu(); renderAddons(); renderFeatured(); renderBar(); renderGallery(); renderReels(); renderVacada();
   renderVisit(); renderStory(); renderSister(); renderFeed(); renderFooter(); railButtons(); inviewVideos();
   renderCart(); renderFunnel(); reveal(); onScroll();
